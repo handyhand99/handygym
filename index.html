@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Siłka</title>
+  <meta name="theme-color" content="#0e0f12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Siłka">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Trening</h1>
+    <div id="elapsed" class="elapsed"></div>
+  </header>
+
+  <main id="view"></main>
+
+  <div id="rest" class="rest hidden" aria-live="polite">
+    <div class="rest-fill"></div>
+    <button class="rest-btn" data-action="rest-minus">−15</button>
+    <div class="rest-mid">
+      <div class="rest-label">Przerwa</div>
+      <div class="rest-time">0:00</div>
+    </div>
+    <button class="rest-btn" data-action="rest-plus">+15</button>
+    <button class="rest-btn" data-action="rest-skip">Pomiń</button>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="workout">
+      <svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>
+      <span>Trening</span>
+    </button>
+    <button data-tab="history">
+      <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>
+      <span>Historia</span>
+    </button>
+    <button data-tab="progress">
+      <svg viewBox="0 0 24 24"><path d="M4 19h16M5 15l4-5 4 3 6-7"/></svg>
+      <span>Postępy</span>
+    </button>
+    <button data-tab="settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+      <span>Więcej</span>
+    </button>
+  </nav>
+
+  <div id="sheet" class="sheet"></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
