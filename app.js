@@ -721,9 +721,8 @@ function workoutTile(w) {
 }
 function viewHistory() {
   if (editing()) return viewActive();
-  const add = `<button class="btn ghost block fit-btn" data-action="fit">+ Import run (.fit)</button><input type="file" id="fit-file" multiple hidden>`;
-  if (!S.workouts.length) return add + `<div class="empty">No workouts yet.<br>Finish your first workout and it will show up here.</div>`;
-  let html = add, lastMonth = '';
+  if (!S.workouts.length) return `<div class="empty">No workouts yet.<br>Finish your first workout and it will show up here.</div>`;
+  let html = '', lastMonth = '';
   for (let i = S.workouts.length - 1; i >= 0; i--) {
     const w = S.workouts[i];
     const month = new Date(w.start).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
@@ -973,7 +972,7 @@ function viewSettings() {
     <div class="card">
       <button class="btn block primary" data-action="export">Export data (JSON)</button>
       <button class="btn block" data-action="import">Import from file</button>
-      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <input type="file" id="import-file" multiple hidden>
     </div>
 
     <h2 class="sec">Data</h2>
@@ -981,7 +980,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.9</p>`;
+    <p class="muted small center">HandyGym · version 1.9.1</p>`;
 }
 
 function openManageExercises() {
@@ -1054,23 +1053,66 @@ function parseFit(buf) {
     laps: laps.map(l => ({ ...part(l), hr: l[15] })) };
   return { id: uid(), type, name: autoName(type), start, end: start + Math.round(s[7] ?? s[8] ?? 0), note: '', exercises: [], run };
 }
-async function importFit(files) {
+// adds everything from the chosen files: .fit workouts, single workouts (.json) and whole backups (.json)
+async function importFiles(files) {
   let added = 0, known = 0;
   const failed = [];
+  const isKnown = w => S.workouts.some(x => x.id === w.id || (x.type === w.type && Math.abs(x.start - w.start) < 60000));
   for (const f of files) {
     try {
-      const w = parseFit(await f.arrayBuffer());
-      if (S.workouts.some(x => x.type === w.type && Math.abs(x.start - w.start) < 60000)) { known++; continue; }
-      const same = S.workouts.find(x => x.type === w.type && dayKey(new Date(x.start)) === dayKey(new Date(w.start)));
-      if (same && !confirm(`You already have a ${titleOf(w).toLowerCase()} on ${fmtDay(w.start)}. Add this one (${fmtTime(w.start)}, ${kmTxt(w.run.dist)}) as well?`)) { known++; continue; }
-      S.workouts.push(JSON.parse(JSON.stringify(w)));
-      added++;
-    } catch (e) { failed.push(`${f.name}: ${e.message === 'sport' ? 'not a run or football' : 'not a readable .fit file'}`); }
+      if (/\.fit$/i.test(f.name) || await f.slice(8, 12).text() === '.FIT') {
+        const w = JSON.parse(JSON.stringify(parseFit(await f.arrayBuffer()))); // drops the empty fields
+        if (isKnown(w)) { known++; continue; }
+        const same = S.workouts.some(x => x.type === w.type && dayKey(new Date(x.start)) === dayKey(new Date(w.start)));
+        if (same && !confirm(`You already have a ${titleOf(w).toLowerCase()} on ${fmtDay(w.start)}. Add this one (${fmtTime(w.start)}, ${kmTxt(w.run.dist)}) as well?`)) { known++; continue; }
+        S.workouts.push(w);
+        added++;
+        continue;
+      }
+      const d = readJson(await f.text());
+      if (!S.workouts.length && d.full) { // nothing here yet: restore the whole backup
+        const base = defaults();
+        S = {
+          ...base,
+          active: S.active || d.active || null,
+          exercises: Array.isArray(d.exercises) && d.exercises.length ? d.exercises : S.exercises,
+          templates: S.templates,
+          settings: { ...base.settings, ...d.settings }
+        };
+      }
+      for (const w of d.workouts) {
+        if (isKnown(w)) { known++; continue; }
+        S.workouts.push(w);
+        added++;
+        for (const ex of w.exercises) if (!S.exercises.some(e => e.name === ex.name))
+          S.exercises.push((d.exercises || []).find(e => e.name === ex.name) || { name: ex.name, cat: 'Other' });
+      }
+      for (const t of Array.isArray(d.templates) ? d.templates : []) if (!S.templates.some(x => x.id === t.id)) S.templates.push(t);
+    } catch (e) { failed.push(`${f.name}: ${e.message === 'sport' ? 'not a run or football' : 'not a workout (.fit, .json) or a backup (.json)'}`); }
   }
   S.workouts.sort((a, b) => a.start - b.start);
   save(); render();
   toast([added ? `${added} added to History` : '', known ? `${known} skipped, already there` : ''].filter(Boolean).join(' · ') || 'Nothing added');
   if (failed.length) alert('Could not import:\n' + failed.join('\n'));
+}
+// a backup, one workout or a list of workouts
+function readJson(text) {
+  let d = JSON.parse(text);
+  const full = !!d && Array.isArray(d.workouts);
+  if (!full) d = { version: DATA_VERSION, workouts: Array.isArray(d) ? d : [d] };
+  if (!d.workouts.every(w => w && Number.isFinite(w.start) && Array.isArray(w.exercises || []))) throw new Error('format');
+  for (const w of d.workouts) {
+    w.exercises = (w.exercises || []).filter(ex => ex && ex.name && Array.isArray(ex.sets));
+    w.name = w.name || autoName(w.type);
+  }
+  d = migrate(d);
+  for (const w of d.workouts) {
+    if (!/^[\w-]+$/.test(w.id || '')) w.id = uid();
+    if (!TYPES[w.type]) w.type = 'gym';
+    w.end = w.end || w.start;
+    w.note = w.note || '';
+  }
+  return { ...d, full };
 }
 
 async function exportData() {
@@ -1092,31 +1134,6 @@ async function exportData() {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
-function importData(file) {
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      let d = JSON.parse(r.result);
-      if (!d || !Array.isArray(d.workouts)) throw new Error('format');
-      d = migrate(d);
-      if (!confirm(`The file contains ${d.workouts.length} workouts. Replace your current data (${S.workouts.length} workouts)?`)) return;
-      const base = defaults();
-      S = {
-        ...base,
-        workouts: d.workouts,
-        active: d.active || null,
-        templates: Array.isArray(d.templates) ? d.templates : S.templates, // older files have none
-        exercises: Array.isArray(d.exercises) && d.exercises.length ? d.exercises : base.exercises,
-        settings: { ...base.settings, ...d.settings }
-      };
-      save(); render(); toast('Data imported');
-    } catch (e) {
-      alert('Could not read the file. Make sure it is a HandyGym backup.');
-    }
-  };
-  r.readAsText(file);
-}
-
 /* =========================================================
    Sheet / toast
    ========================================================= */
@@ -1398,7 +1415,6 @@ const ACTIONS = {
   'ex-cat': () => changeCategory(progName),
   'ex-remove': () => removeExercise(progName),
 
-  fit: () => $('#fit-file').click(),
   export: () => exportData(),
   import: () => $('#import-file').click(),
   reset: () => {
@@ -1441,9 +1457,8 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'fit-file' && t.files.length) { importFit([...t.files]); t.value = ''; }
-  if (t.id === 'import-file' && t.files[0]) {
-    importData(t.files[0]);
+  if (t.id === 'import-file' && t.files.length) {
+    importFiles([...t.files]);
     t.value = '';
   }
 });

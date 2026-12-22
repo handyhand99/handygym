@@ -342,7 +342,6 @@ button.day:active { opacity: .7; }
 .tpl-part .icon-btn:disabled { opacity: .25; }
 
 /* run details */
-.fit-btn { margin: 0 0 6px; }
 .run-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 10px; }
 .run-stats span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
 .run-stats b { font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
