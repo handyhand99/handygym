@@ -768,7 +768,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.5</p>`;
+    <p class="muted small center">HandyGym · version 1.5.1</p>`;
 }
 
 function openManageExercises() {
@@ -1128,6 +1128,28 @@ document.addEventListener('focusin', e => {
    ========================================================= */
 save(); // persist migrated data
 render();
+
+// iOS home screen apps can get a page that is shorter than the screen by the status bar height,
+// which leaves a strip under the bottom bar. Measure it and move the bottom elements down by that much.
+function screenGap(screenH, pageH, statusBar, current) {
+  const gap = screenH - pageH;
+  if (gap <= 0) return 0;
+  return gap <= statusBar + 2 ? gap : current; // a bigger difference is something else, e.g. the keyboard
+}
+if (navigator.standalone) {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)';
+  document.body.appendChild(probe);
+  let gap = 0;
+  const fitScreen = () => {
+    gap = screenGap(screen.height, probe.offsetHeight, parseFloat(getComputedStyle(probe).paddingTop) || 0, gap);
+    document.documentElement.style.setProperty('--gap', gap + 'px');
+  };
+  fitScreen();
+  [100, 500, 1500].forEach(ms => setTimeout(fitScreen, ms));
+  ['resize', 'pageshow', 'orientationchange'].forEach(ev => window.addEventListener(ev, fitScreen));
+  document.addEventListener('visibilitychange', fitScreen);
+}
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
