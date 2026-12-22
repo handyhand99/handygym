@@ -1,5 +1,5 @@
 // Service worker: the app works offline (cache + background refresh)
-const CACHE = 'handygym-v11';
+const CACHE = 'handygym-v12';
 const ASSETS = [
   './',
   './index.html',

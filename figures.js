@@ -11,7 +11,13 @@ const MUSCLES = {
   forearms: 'Forearms', core: 'Core', traps: 'Traps', lats: 'Lats', erectors: 'Lower back', glutes: 'Glutes', quads: 'Quads',
   hamstrings: 'Hamstrings', adductors: 'Adductors', calves: 'Calves', neck: 'Neck'
 };
-const CAT_MUSCLES = { Chest: 'chest', Back: 'lats traps', Legs: 'quads glutes', Shoulders: 'frontDelts sideDelts', Arms: 'biceps triceps', Core: 'core', Other: '' };
+// muscles of exercises outside the table, by category (general names come from older data)
+const CAT_MUSCLES = {
+  Chest: 'chest', Back: 'lats traps', Legs: 'quads glutes', Shoulders: 'frontDelts sideDelts', Arms: 'biceps triceps',
+  Neck: 'neck', Forearms: 'forearms', Abs: 'core', 'Front delts': 'frontDelts', 'Side delts': 'sideDelts', 'Rear delts': 'rearDelts',
+  Traps: 'traps', Lats: 'lats', Erectors: 'erectors', Biceps: 'biceps', Triceps: 'triceps',
+  Quads: 'quads', Hamstrings: 'hamstrings', Adductors: 'adductors', Abductors: 'glutes', Calves: 'calves'
+};
 
 /* ---------- poses ----------
    Side view (v: 's', facing right): h = hip, t = torso lean in degrees (0 upright, 90 bent forward, -90 on the back),
@@ -209,6 +215,16 @@ const EXERCISES = {
 };
 
 /* ---------- lookups ---------- */
+// category = first main muscle, except for these
+const EX_CAT = {
+  'Deadlift (Barbell)': 'Erectors', 'Stiff-Leg Deadlift (Barbell)': 'Hamstrings', 'Hip Thrust': 'Hamstrings', 'Hip Abduction': 'Abductors',
+  'Reverse Curl (Barbell)': 'Forearms', 'Treadmill': 'Cardio', 'Stationary Bike': 'Cardio', 'Rowing Machine': 'Cardio'
+};
+function exerciseCat(name) {
+  if (!EXERCISES[name]) return '';
+  const m = EXERCISES[name][0].split(' ')[0];
+  return EX_CAT[name] || { core: 'Abs', erectors: 'Erectors' }[m] || MUSCLES[m];
+}
 function musclesFor(name, cat) {
   const x = EXERCISES[name];
   const list = s => s ? s.split(' ') : [];
@@ -602,36 +618,6 @@ function bodyFigures(levels) {
     return `<g transform="translate(${i ? 150 : 50} 1)"><path d="${BASE_PATH}" fill="#2c2c2c"/>${half}<g transform="scale(-1 1)">${half}</g>${b.filter(x => x[2]).map(shape).join('')}</g>`;
   }).join('')}</svg>`;
 }
-function muscleMap(workout, catOfName, figOf) {
-  const list = muscleSets(workout, catOfName, figOf);
-  if (!list.length) return '';
-  const max = list[0][1];
-  return `
-    <div class="card mmap">
-      <h3>Muscle map</h3>
-      ${bodyFigures(new Map(list.map(([k, v]) => [k, v / max])))}
-      <p class="muted small center">Tap a muscle or a row to highlight it</p>
-      <div class="mm-row mm-head"><span>Body parts</span><span>Sets</span></div>
-      ${list.map(([k, v]) => `<button class="mm-row" data-muscle="${k}"><span>${MUSCLES[k]}</span><span>${v}</span></button>`).join('')}
-    </div>`;
-}
-function highlightMuscle(el) {
-  const box = el.closest('.mmap'), k = el.dataset.muscle;
-  if (!box || !box.querySelector(`.mm-row[data-muscle="${k}"]`)) return;
-  const on = box.dataset.sel === k ? '' : k;
-  box.dataset.sel = on;
-  box.querySelectorAll('[data-muscle]').forEach(x => {
-    x.classList.toggle('sel', x.dataset.muscle === on);
-    x.classList.toggle('dim', !!on && x.dataset.muscle !== on);
-  });
-  // exercises listed below the map: mark those that worked this muscle, with the sets they added
-  box.parentElement.querySelectorAll('[data-worked]').forEach(x => {
-    const n = on && JSON.parse(x.dataset.worked)[on];
-    x.classList.toggle('sel', !!n);
-    x.classList.toggle('dim', !!on && !n);
-    x.querySelector('.worked').textContent = n ? `${MUSCLES[on]} · ${n}` : '';
-  });
-}
 
-Object.assign(window, { EXERCISES, MUSCLES, musclesFor, exFigure, animateFigures, bodyFigures, muscleMap, muscleSets, highlightMuscle, poseAt });
+Object.assign(window, { EXERCISES, MUSCLES, musclesFor, exerciseCat, exFigure, animateFigures, bodyFigures, muscleSets, poseAt });
 })();

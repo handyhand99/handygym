@@ -9,7 +9,19 @@ const STORE_KEY = 'silka.v1'; // do not change – user data lives under this ke
 const BACKUP_KEY = 'silka.v1.backup-pl'; // copy of the Polish data made before the v2 migration
 const DATA_VERSION = 2;
 const LOCALE = 'en-GB';
-const CATS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Other'];
+// exercise categories and their subcategories
+const GROUPS = {
+  Neck: [],
+  Shoulders: ['Front delts', 'Side delts', 'Rear delts'],
+  Chest: [],
+  Back: ['Traps', 'Lats', 'Erectors'],
+  Arms: ['Biceps', 'Triceps'],
+  Forearms: [],
+  Abs: [],
+  Legs: ['Quads', 'Hamstrings', 'Adductors', 'Abductors', 'Calves'],
+  Cardio: [],
+  Other: []
+};
 const DEFAULT_EX = {
   Chest: ['Bench Press (Barbell)', 'Incline Bench Press (Barbell)', 'Bench Press (Dumbbell)', 'Incline Bench Press (Dumbbell)', 'Chest Fly (Dumbbell)', 'Chest Fly (Cable)', 'Dips', 'Push-Up'],
   Back: ['Deadlift (Barbell)', 'Pull-Up', 'Chin-Up', 'Bent-Over Row (Barbell)', 'Single-Arm Row (Dumbbell)', 'Lat Pulldown (Cable)', 'Seated Row (Cable)', 'Shrug (Dumbbell)'],
@@ -262,7 +274,9 @@ function recentExerciseNames(limit = 8) {
       if (!seen.includes(ex.name) && seen.length < limit) seen.push(ex.name);
   return seen;
 }
-function catOf(name) { return (S.exercises.find(e => e.name === name) || {}).cat || 'Other'; }
+// category of an exercise: chosen by the user (sub), from the exercise table, or the old general one (cat)
+const catFor = e => e.sub || exerciseCat(e.fig || e.name) || (e.cat === 'Core' ? 'Abs' : e.cat) || 'Other';
+function catOf(name) { return catFor(S.exercises.find(e => e.name === name) || { name }); }
 // renamed exercises keep their illustration
 function figOf(name) { return (S.exercises.find(e => e.name === name) || {}).fig || name; }
 const fig = (name, cls) => exFigure(figOf(name), catOf(name), cls);
@@ -300,7 +314,7 @@ const ICON_DUMBBELL = '<svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M
 const TYPE_ICONS = {
   gym: ICON_DUMBBELL,
   run: '<svg viewBox="0 0 24 24"><circle cx="15.5" cy="4.5" r="1.8"/><path d="M7 9.5l4-2 3.5 2-3 5 3.5 2.5V22M11 14.5l-2 3.5H5M14.5 9.5l2 2.5H20"/></svg>',
-  football: '<svg class="ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" stroke-width="1.6"/><path stroke-width="1.4" d="M12 7.9L15.9 10.7L14.4 15.3L9.6 15.3L8.1 10.7zM12 7.9L12 4.8M8.3 2.5L12 4.8L15.7 2.5M15.9 10.7L18.8 9.8M19.9 5.6L18.8 9.8L22.2 12.5M14.4 15.3L16.2 17.8M20.6 17.6L16.2 17.8L14.6 21.9M9.6 15.3L7.8 17.8M9.4 21.9L7.8 17.8L3.4 17.6M8.1 10.7L5.2 9.8M1.8 12.5L5.2 9.8L4.1 5.6"/></svg>'
+  football: '<svg class="ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" stroke-width="1.9"/><path stroke-width="1.5" d="M12 7.9L15.9 10.7L14.4 15.3L9.6 15.3L8.1 10.7zM12 7.9L12 4.8M8.3 2.5L12 4.8L15.7 2.5M15.9 10.7L18.8 9.8M19.9 5.6L18.8 9.8L22.2 12.5M14.4 15.3L16.2 17.8M20.6 17.6L16.2 17.8L14.6 21.9M9.6 15.3L7.8 17.8M9.4 21.9L7.8 17.8L3.4 17.6M8.1 10.7L5.2 9.8M1.8 12.5L5.2 9.8L4.1 5.6"/></svg>'
 };
 const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
@@ -370,7 +384,7 @@ function calendar() {
 // workouts of the tapped day, each opens its details
 function openDay(key) {
   const list = S.workouts.filter(w => dayKey(new Date(w.start)) === key);
-  if (list.length) openSheet(`<h3 class="sheet-title">${esc(fmtDateLong(list[0].start))}</h3>${list.map(workoutTile).join('')}`);
+  if (list.length) openSheet(`<h3 class="sheet-title">${esc(fmtDateLong(list[0].start))}</h3><div data-day-list="${key}">${list.map(workoutTile).join('')}</div>`);
 }
 function calTitle() {
   const [from, to] = calRange(), m = calMonth ?? Math.min(to, monthIdx(Date.now()));
@@ -439,12 +453,9 @@ function newWorkout(name, exercises = []) {
 function defaultName() {
   return autoName('gym');
 }
-function startWorkout(src) {
+function startWorkout() {
   if (S.active) { toast(editing() ? 'Save or discard your changes first' : 'You already have a workout in progress'); setTab(activeTab()); return; }
-  const exercises = src
-    ? src.exercises.map(e => ({ name: e.name, sets: e.sets.map(s => ({ w: null, r: null, done: false, ...(s.t ? { t: s.t } : {}) })) }))
-    : [];
-  S.active = newWorkout(src && src.name !== titleOf(src) ? src.name : defaultName(), exercises);
+  S.active = newWorkout(defaultName());
   save();
   unlockAudio();
   setTab('workout');
@@ -494,10 +505,9 @@ function finishWorkout() {
       <div style="font-size:48px">💪</div>
       <h3 class="sheet-title">Workout saved!</h3>
     </div>
-    ${summaryStats(clean)}
+    ${overview(clean)}
     ${records.length ? `<h2 class="sec">🏆 New records</h2>` + records.map(r => `
       <div class="detail-set"><span>${esc(r.name)}</span><span class="pr">${setTxt(r.s)}</span></div>`).join('') : ''}
-    ${muscleMap(clean, catOf, figOf)}
     <button class="btn primary block" data-action="close-sheet">Great</button>`);
 }
 
@@ -511,6 +521,21 @@ function discardActive() {
 }
 
 /* ---------- exercise picker ---------- */
+// exercises in expandable categories, with a heading for each subcategory
+function groupedList(exercises, item, open) {
+  const names = c => exercises.filter(e => catFor(e) === c).map(e => e.name);
+  return Object.entries(GROUPS).map(([g, subs]) => {
+    const parts = [g, ...subs].map(c => [c, names(c)]).filter(([, list]) => list.length);
+    if (!parts.length) return '';
+    return groupBox(g, parts.reduce((a, [, list]) => a + list.length, 0),
+      parts.map(([c, list]) => (c === g ? '' : `<div class="pk-cat">${c}</div>`) + list.map(item).join('')).join(''), open);
+  }).join('');
+}
+const groupBox = (title, count, html, open) => `
+  <details class="pk-group"${open ? ' open' : ''}>
+    <summary><span class="grow">${title}</span><span class="muted small">${count}</span><i class="chev"></i></summary>
+    ${html}
+  </details>`;
 function openPicker() {
   openSheet(`
     <h3 class="sheet-title">Add exercise</h3>
@@ -530,19 +555,18 @@ function renderPicker(q) {
       <div class="card create">
         <div>New exercise: <b>${esc(q.trim())}</b></div>
         <div class="row" style="margin-top:10px">
-          <select id="pk-cat">${CATS.map(c => `<option${c === 'Other' ? ' selected' : ''}>${c}</option>`).join('')}</select>
+          <select id="pk-cat">${Object.entries(GROUPS).map(([g, subs]) => subs.length
+            ? `<optgroup label="${g}">${subs.map(c => `<option>${c}</option>`).join('')}</optgroup>`
+            : `<option${g === 'Other' ? ' selected' : ''}>${g}</option>`).join('')}</select>
           <button class="btn primary" data-action="pk-create">Create</button>
         </div>
       </div>`;
   }
   if (!n) {
     const recent = recentExerciseNames();
-    if (recent.length) html += `<div class="pk-cat">Recently used</div>` + recent.map(item).join('');
+    if (recent.length) html += groupBox('Recently used', recent.length, recent.map(item).join(''));
   }
-  for (const c of CATS) {
-    const items = S.exercises.filter(e => e.cat === c && (!n || norm(e.name).includes(n)));
-    if (items.length) html += `<div class="pk-cat">${c}</div>` + items.map(e => item(e.name)).join('');
-  }
+  html += groupedList(S.exercises.filter(e => !n || norm(e.name).includes(n)), item, !!n);
   $('#pk-list').innerHTML = html || '<p class="muted center">No results</p>';
 }
 function addExercise(name) {
@@ -581,33 +605,71 @@ function viewHistory() {
   }
   return html;
 }
-function summaryStats(w) {
+// duration and sets next to a small body; tapping the body opens the full muscle map
+function overview(w) {
+  const stats = `
+      <div class="ov-stats">
+        <div><span>Duration</span><b>${durTxt(w)}</b></div>
+        ${w.exercises.length ? `<div><span>Sets</span><b>${setCount(w)}</b></div>` : ''}
+      </div>`;
+  const list = muscleSets(w, catOf, figOf);
+  if (!list.length) return `<div class="card overview open">${stats}</div>`;
+  const worked = w.exercises.map(ex => Object.fromEntries(muscleSets({ exercises: [ex] }, catOf, figOf)));
+  const exRow = (ex, i, k) => worked[i][k] ? `
+          <button class="mm-ex" data-action="mm-ex" data-i="${i}" data-name="${esc(ex.name)}">${fig(ex.name)}<span class="grow">${esc(ex.name)}</span><span>${worked[i][k]}</span></button>` : '';
   return `
-    <div class="summary">
-      <div><span>Duration</span><b>${durTxt(w)}</b></div>
-      ${w.exercises.length ? `<div><span>Sets</span><b>${setCount(w)}</b></div>` : ''}
+    <div class="card overview mmap">${stats}
+      <div class="mm-fig" data-action="mm-open">${bodyFigures(new Map(list.map(([k, v]) => [k, v / list[0][1]])))}</div>
+      <button class="mm-toggle" data-action="mm-toggle" aria-label="Muscle map" aria-expanded="false"><i class="chev"></i></button>
+      <div class="mm-more">
+        <p class="muted small center">Tap a muscle or a row to see its exercises</p>
+        <div class="mm-row mm-head"><span>Body parts</span><span>Sets</span></div>
+        ${list.map(([k, v]) => `<button class="mm-row" data-muscle="${k}"><span>${MUSCLES[k]}</span><span>${v}</span></button>
+        <div class="mm-exs" data-for="${k}" hidden>${w.exercises.map((ex, i) => exRow(ex, i, k)).join('')}</div>`).join('')}
+      </div>
     </div>`;
 }
-function openWorkoutDetail(id) {
+function toggleMap(box, open) {
+  if (!open && box.dataset.sel) selectMuscle(box, box.dataset.sel); // closing the map also ends the selection
+  box.classList.toggle('open', open);
+  $('.mm-toggle', box).setAttribute('aria-expanded', open);
+}
+function selectMuscle(box, k) {
+  if (!$(`.mm-row[data-muscle="${k}"]`, box)) return; // not trained in this workout
+  const on = box.dataset.sel === k ? '' : k;
+  box.dataset.sel = on;
+  $$('[data-muscle]', box).forEach(x => {
+    x.classList.toggle('sel', x.dataset.muscle === on);
+    x.classList.toggle('dim', !!on && x.dataset.muscle !== on);
+  });
+  $$('.mm-exs', box).forEach(x => {
+    x.hidden = x.dataset.for !== on;
+    if (!x.hidden) x.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  // the workout's exercises below: mark those that worked this muscle, with the sets they added
+  $$('[data-worked]', box.parentElement).forEach(x => {
+    const n = on && JSON.parse(x.dataset.worked)[on];
+    x.classList.toggle('sel', !!n);
+    x.classList.toggle('dim', !!on && !n);
+    $('.worked', x).textContent = n ? `${MUSCLES[on]} · ${n}` : '';
+  });
+}
+function openWorkoutDetail(id, onBack) {
   const w = S.workouts.find(x => x.id === id);
   if (!w) return;
-  openSheet(`
-    <h3 class="sheet-title" style="margin-bottom:2px">${esc(titleOf(w))}</h3>
+  openPage(titleOf(w), `
     ${w.name && w.name !== titleOf(w) ? `<div>${esc(w.name)}</div>` : ''}
     <div class="muted small" style="margin-bottom:14px">${esc(fmtDateLong(w.start))}, ${fmtTime(w.start)}${hasDur(w) ? '–' + fmtTime(w.end) : ''}</div>
-    ${summaryStats(w)}
-    ${muscleMap(w, catOf, figOf)}
+    ${overview(w)}
     ${w.exercises.map(ex => `
       <div class="card detail-ex" data-worked="${esc(JSON.stringify(Object.fromEntries(muscleSets({ exercises: [ex] }, catOf, figOf))))}">
         <div class="ex-head">${fig(ex.name)}<h4>${esc(ex.name)}</h4><span class="worked"></span></div>
         ${setLabels(ex.sets).map((l, j) => `<div class="detail-set"><span class="badge ${l === 'W' ? 'warm' : ''}">${l}</span><span>${setTxt(ex.sets[j])}</span></div>`).join('')}
       </div>`).join('')}
     ${w.note ? `<div class="card"><div class="muted small">Note</div>${esc(w.note).replace(/\n/g, '<br>')}</div>` : ''}
-    ${w.exercises.length ? `<button class="btn primary block" data-action="repeat" data-id="${w.id}">Repeat this workout</button>` : ''}
-    <div class="btns" style="margin-top:8px">
-      <button class="btn" data-action="hist-edit" data-id="${w.id}">Edit</button>
-      <button class="btn danger" data-action="hist-del" data-id="${w.id}">Delete</button>
-    </div>`);
+  `, onBack, `
+    <button data-action="hist-edit" data-id="${w.id}">Edit</button>
+    <button class="danger" data-action="hist-del" data-id="${w.id}">Delete</button>`);
 }
 
 /* =========================================================
@@ -782,17 +844,14 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.6.2</p>`;
+    <p class="muted small center">HandyGym · version 1.7</p>`;
 }
 
 function openManageExercises() {
   openSheet(`
     <h3 class="sheet-title">Exercise list</h3>
     <p class="muted small" style="margin-top:0">Tap an exercise to see its history. Add new ones during a workout with “Add exercise”.</p>
-    ${CATS.map(c => {
-      const items = S.exercises.filter(e => e.cat === c);
-      return items.length ? `<div class="pk-cat">${c}</div>` + items.map(e => `<button class="pk-item" data-action="ex-edit" data-name="${esc(e.name)}">${fig(e.name)}<span class="grow">${esc(e.name)}</span><span class="chev">›</span></button>`).join('') : '';
-    }).join('')}`);
+    ${groupedList(S.exercises, name => `<button class="pk-item" data-action="ex-edit" data-name="${esc(name)}">${fig(name)}<span class="grow">${esc(name)}</span><span class="chev">›</span></button>`)}`);
 }
 function renameExercise(name) {
   const nn = (prompt('New exercise name:', name) || '').trim();
@@ -806,8 +865,8 @@ function renameExercise(name) {
   save(); render(); openProgress(nn, true); toast('Renamed');
 }
 function changeCategory(name) {
-  actionSheet('Category: ' + name, CATS.map(c => ({ label: c, fn: () => {
-    S.exercises.find(e => e.name === name).cat = c; save(); openProgress(name, true); toast('Category changed');
+  actionSheet('Category: ' + name, Object.entries(GROUPS).flatMap(([g, subs]) => subs.length ? subs.map(c => [c, `${g} · ${c}`]) : [[g, g]]).map(([c, label]) => ({ label, fn: () => {
+    S.exercises.find(e => e.name === name).sub = c; save(); openProgress(name, true); toast('Category changed');
   } })));
 }
 function removeExercise(name) {
@@ -863,8 +922,28 @@ function importData(file) {
    Sheet / toast
    ========================================================= */
 let sheetItems = [];
-function openSheet(html) {
+// full screen page with a back button on top; onBack runs after leaving it that way, menu = buttons under the three dots
+let pageBack = null;
+function openPage(title, html, onBack = null, menu = '') {
+  $('#sheet').classList.remove('open'); // so it slides in also when it replaces a sheet
+  openSheet(`
+    <div class="page-head">
+      <button class="page-back" data-action="page-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <h3>${esc(title)}</h3>
+      ${menu ? `<button class="page-more" data-action="page-menu" aria-label="Options" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <div class="page-menu" hidden>${menu}</div>` : ''}
+    </div>${html}`, true);
+  pageBack = onBack;
+}
+function togglePageMenu(open) {
+  const menu = $('.page-menu');
+  if (!menu) return;
+  menu.hidden = !open;
+  $('.page-more').setAttribute('aria-expanded', open);
+}
+function openSheet(html, page = false) {
   const root = $('#sheet');
+  root.classList.toggle('page', page);
   root.innerHTML = `<div class="sheet-bg" data-action="close-sheet"></div><div class="sheet-panel"><div class="grab"></div>${html}</div>`;
   root.offsetHeight; // reflow so the animation runs
   root.classList.add('open');
@@ -973,6 +1052,8 @@ function setCtx(el) {
 
 const ACTIONS = {
   'close-sheet': () => closeSheet(),
+  'page-menu': () => togglePageMenu($('.page-menu').hidden),
+  'page-back': () => { closeSheet(); if (pageBack) pageBack(); },
   'sheet-item': el => { const it = sheetItems[+el.dataset.i]; closeSheet(); if (it) setTimeout(it.fn, 10); },
 
   'cal-prev': () => calMove(-1),
@@ -980,14 +1061,13 @@ const ACTIONS = {
   'cal-day': el => openDay(el.dataset.day),
 
   start: () => startWorkout(),
-  repeat: el => { closeSheet(); startWorkout(S.workouts.find(w => w.id === el.dataset.id)); },
 
   'add-ex': () => openPicker(),
   'pk-add': el => addExercise(el.dataset.name),
   'pk-create': () => {
     const name = $('#pk-q').value.trim().replace(/\s+/g, ' ');
     if (!name) return;
-    if (!S.exercises.some(e => e.name === name)) S.exercises.push({ name, cat: $('#pk-cat').value });
+    if (!S.exercises.some(e => e.name === name)) S.exercises.push({ name, cat: 'Other', sub: $('#pk-cat').value });
     addExercise(name);
   },
 
@@ -1062,7 +1142,10 @@ const ACTIONS = {
   'rest-plus': () => { if (rest) { if (rest.firedAt) { rest.end = Date.now() + 15000; rest.firedAt = 0; rest.total = 15; } else { rest.end += 15000; rest.total += 15; } tick(); } },
   'rest-skip': () => stopRest(),
 
-  'hist-open': el => openWorkoutDetail(el.dataset.id),
+  'hist-open': el => {
+    const day = el.closest('[data-day-list]'); // opened from the calendar: back returns to that day
+    openWorkoutDetail(el.dataset.id, day && (() => openDay(day.dataset.dayList)));
+  },
   'hist-del': el => {
     if (!confirm('Permanently delete this workout?')) return;
     S.workouts = S.workouts.filter(w => w.id !== el.dataset.id);
@@ -1079,6 +1162,12 @@ const ACTIONS = {
     save(); closeSheet(); setTab('history');
   },
 
+  'mm-open': el => toggleMap(el.closest('.mmap'), true),
+  'mm-toggle': el => { const box = el.closest('.mmap'); toggleMap(box, !box.classList.contains('open')); },
+  'mm-ex': el => {
+    const card = $$('#sheet [data-worked]')[el.dataset.i];
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' }); else openProgress(el.dataset.name);
+  },
   years: el => {
     yearsOpen = !yearsOpen;
     el.setAttribute('aria-expanded', yearsOpen);
@@ -1103,10 +1192,15 @@ const ACTIONS = {
 };
 
 document.addEventListener('click', e => {
+  if (!e.target.closest('.page-more')) togglePageMenu(false); // any other tap closes the menu
   const tabBtn = e.target.closest('.tabs button');
   if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
   const muscle = e.target.closest('.mmap [data-muscle]');
-  if (muscle) { highlightMuscle(muscle); return; }
+  if (muscle) {
+    const box = muscle.closest('.mmap');
+    if (box.classList.contains('open')) selectMuscle(box, muscle.dataset.muscle); else toggleMap(box, true);
+    return;
+  }
   const el = e.target.closest('[data-action]');
   if (el && ACTIONS[el.dataset.action]) ACTIONS[el.dataset.action](el, e);
 });
