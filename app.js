@@ -268,7 +268,7 @@ function setLabels(sets) { let n = 0; return sets.map(s => s.t === 'warmup' ? 'W
 
 /* ---------- navigation ---------- */
 let tab = sessionStorage.getItem('tab') || 'workout';
-const TITLES = { workout: 'Dashboard', history: 'History', progress: 'Progress', settings: 'More' };
+const TITLES = { workout: 'Dashboard', history: 'History', progress: 'Summary', settings: 'More' };
 const VIEWS = { workout: viewWorkout, history: viewHistory, progress: viewProgress, settings: viewSettings };
 
 function setTab(t) {
@@ -315,24 +315,26 @@ function viewWorkout() {
 }
 
 function viewStart() {
-  const last = S.workouts[S.workouts.length - 1];
   return `
     ${calendar()}
-    <button class="btn primary big" data-action="start">Start workout</button>
-    <p class="muted center last-wk">${last ? `Last workout: <b>${esc(fmtDateLong(last.start))}</b>` : 'No workouts yet – start your first one'}</p>`;
+    <button class="btn primary big" data-action="start">Start workout</button>`;
 }
 
 /* ---------- calendar ---------- */
 let calMonth = null; // month index (year * 12 + month) the user is looking at, null = current month
 const monthIdx = t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); };
 const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+function workoutsPerDay() {
+  const count = {};
+  for (const w of S.workouts) { const k = dayKey(new Date(w.start)); count[k] = (count[k] || 0) + 1; }
+  return count;
+}
 function calRange() {
   const now = monthIdx(Date.now());
   return [Math.min(now - 11, ...S.workouts.map(w => monthIdx(w.start))), Math.max(now, ...S.workouts.map(w => monthIdx(w.start)))];
 }
 function calendar() {
-  const count = {}, today = dayKey(new Date());
-  for (const w of S.workouts) { const k = dayKey(new Date(w.start)); count[k] = (count[k] || 0) + 1; }
+  const count = workoutsPerDay(), today = dayKey(new Date());
   const [from, to] = calRange();
   const month = m => {
     const y = Math.floor(m / 12), mo = m % 12;
@@ -575,8 +577,8 @@ function openWorkoutDetail(id) {
     ${summaryStats(w)}
     ${muscleMap(w, catOf, figOf)}
     ${w.exercises.map(ex => `
-      <div class="card detail-ex">
-        <div class="ex-head">${fig(ex.name)}<h4>${esc(ex.name)}</h4></div>
+      <div class="card detail-ex" data-worked="${esc(JSON.stringify(Object.fromEntries(muscleSets({ exercises: [ex] }, catOf, figOf))))}">
+        <div class="ex-head">${fig(ex.name)}<h4>${esc(ex.name)}</h4><span class="worked"></span></div>
         ${setLabels(ex.sets).map((l, j) => `<div class="detail-set"><span class="badge ${l === 'W' ? 'warm' : ''}">${l}</span><span>${setTxt(ex.sets[j])}</span></div>`).join('')}
       </div>`).join('')}
     ${w.note ? `<div class="card"><div class="muted small">Note</div>${esc(w.note).replace(/\n/g, '<br>')}</div>` : ''}
@@ -588,7 +590,7 @@ function openWorkoutDetail(id) {
 }
 
 /* =========================================================
-   VIEW: Progress
+   VIEW: Summary
    ========================================================= */
 function exerciseSessions(name) {
   const out = [];
@@ -607,6 +609,29 @@ function exerciseSessions(name) {
   }
   return out;
 }
+// one year as a strip of days: columns are weeks (Monday on top), months are pushed apart by a small gap
+function yearStrip(year, count) {
+  const step = 6.2, cell = 5.2, gap = 4, top = 14;
+  const lead = (new Date(year, 0, 1).getDay() + 6) % 7;
+  let cells = '', labels = '', n = lead;
+  for (let m = 0; m < 12; m++) {
+    const days = new Date(year, m + 1, 0).getDate(), shift = m * gap;
+    labels += `<text x="${(Math.ceil(n / 7) * step + shift).toFixed(1)}" y="8">${new Date(year, m, 1).toLocaleDateString('en-US', { month: 'short' })}</text>`;
+    for (let d = 1; d <= days; d++, n++) {
+      const c = count[`${year}-${m}-${d}`] || 0;
+      cells += `<rect x="${(Math.floor(n / 7) * step + shift).toFixed(1)}" y="${(top + (n % 7) * step).toFixed(1)}" width="${cell}" height="${cell}" rx="1.3"${c ? ` class="${c > 1 ? 'multi' : 'on'}"` : ''}/>`;
+    }
+  }
+  const width = Math.ceil(n / 7) * step + 11 * gap - (step - cell);
+  return `<svg class="year-strip" viewBox="0 0 ${width.toFixed(1)} ${(top + 7 * step - (step - cell)).toFixed(1)}" role="img" aria-label="Workout days in ${year}">${labels}${cells}</svg>`;
+}
+function yearStrips() {
+  const count = workoutsPerDay(), total = {};
+  for (const w of S.workouts) { const y = new Date(w.start).getFullYear(); total[y] = (total[y] || 0) + 1; }
+  return Object.keys(total).sort((a, b) => b - a).map(y => `
+    <div class="year-head"><h2>${y}</h2><span>${total[y]} ${ICON_DUMBBELL}</span></div>
+    <div class="card year">${yearStrip(+y, count)}</div>`).join('');
+}
 function viewProgress() {
   const names = {};
   for (const w of S.workouts) for (const ex of w.exercises) {
@@ -615,8 +640,8 @@ function viewProgress() {
     names[ex.name].last = Math.max(names[ex.name].last, w.start);
   }
   const list = Object.entries(names).sort((a, b) => b[1].last - a[1].last);
-  if (!list.length) return `<div class="empty">Your progress in each exercise will appear here after your first saved workout.</div>`;
-  return list.map(([name, info]) => {
+  if (!S.workouts.length) return `<div class="empty">Your year overview and progress in each exercise will appear here after your first saved workout.</div>`;
+  return yearStrips() + (list.length ? '<h2 class="sec">Exercises</h2>' : '') + list.map(([name, info]) => {
     const best = bestFor(name);
     return `
       <button class="card row-btn" data-action="prog-open" data-name="${esc(name)}">
@@ -638,7 +663,7 @@ function exInfo(name) {
     ${m.other.length ? `<div class="muted small" style="margin-top:8px">Also works</div><b>${names(m.other)}</b>` : ''}
   </div></div>`;
 }
-let progMetric = 'e1rm';
+let progMetric = 'vol';
 let progName = '';
 function openProgress(name) {
   progName = name;
@@ -654,17 +679,18 @@ function openProgress(name) {
       <div class="stat"><b>${sessions.length}</b><span>sessions</span></div>
     </div>
     <div class="seg" id="prog-seg">
-      <button data-action="prog-metric" data-m="e1rm">1RM</button>
-      <button data-action="prog-metric" data-m="maxW">Max kg</button>
       <button data-action="prog-metric" data-m="vol">Volume</button>
       <button data-action="prog-metric" data-m="reps">Reps</button>
+      <button data-action="prog-metric" data-m="maxW">Max kg</button>
+      <button data-action="prog-metric" data-m="e1rm">1RM</button>
     </div>
     <div class="card" id="prog-chart"></div>
     <h2 class="sec">History</h2>
     ${sessions.slice().reverse().map(s => `
-      <div class="card detail-ex">
-        <div class="row"><b class="grow">${esc(fmtDate(s.t))}</b>${best && s.best && s.best.s === best.s ? '<span class="pr">🏆 RECORD</span>' : ''}</div>
-        <div class="muted small" style="margin-top:4px">${s.sets.map(setTxt).join(' · ')}</div>
+      <div class="card detail-ex row">
+        <div class="grow"><b>${esc(fmtDate(s.t))}</b>
+        <div class="muted small" style="margin-top:4px">${s.sets.map(setTxt).join(' · ')}</div></div>
+        ${best && s.best && s.best.s === best.s ? '<span class="pr">🏆 RECORD</span>' : ''}
       </div>`).join('')}`);
   drawChart();
 }
@@ -756,7 +782,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.3</p>`;
+    <p class="muted small center">HandyGym · version 1.4</p>`;
 }
 
 function openManageExercises() {

@@ -624,7 +624,14 @@ function highlightMuscle(el) {
     x.classList.toggle('sel', x.dataset.muscle === on);
     x.classList.toggle('dim', !!on && x.dataset.muscle !== on);
   });
+  // exercises listed below the map: mark those that worked this muscle, with the sets they added
+  box.parentElement.querySelectorAll('[data-worked]').forEach(x => {
+    const n = on && JSON.parse(x.dataset.worked)[on];
+    x.classList.toggle('sel', !!n);
+    x.classList.toggle('dim', !!on && !n);
+    x.querySelector('.worked').textContent = n ? `${MUSCLES[on]} · ${n}` : '';
+  });
 }
 
-Object.assign(window, { EXERCISES, MUSCLES, musclesFor, exFigure, animateFigures, bodyFigures, muscleMap, highlightMuscle, poseAt });
+Object.assign(window, { EXERCISES, MUSCLES, musclesFor, exFigure, animateFigures, bodyFigures, muscleMap, muscleSets, highlightMuscle, poseAt });
 })();
