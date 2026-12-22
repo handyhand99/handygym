@@ -364,10 +364,9 @@ function calendar() {
       <div class="cal-strip" id="cal">${Array.from({ length: to - from + 1 }, (_, i) => month(from + i)).join('')}</div>
     </section>`;
 }
-// one workout opens straight away, more of them are listed first
+// workouts of the tapped day, each opens its details
 function openDay(key) {
   const list = S.workouts.filter(w => dayKey(new Date(w.start)) === key);
-  if (list.length === 1) return openWorkoutDetail(list[0].id);
   if (list.length) openSheet(`<h3 class="sheet-title">${esc(fmtDateLong(list[0].start))}</h3>${list.map(workoutTile).join('')}`);
 }
 function calTitle() {
@@ -780,7 +779,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.6</p>`;
+    <p class="muted small center">HandyGym · version 1.6.1</p>`;
 }
 
 function openManageExercises() {
