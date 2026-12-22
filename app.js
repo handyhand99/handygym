@@ -227,6 +227,7 @@ function defaults() {
     templates: [], // { id, name, parts: [body part of each exercise] }
     active: null,
     exercises: Object.entries(DEFAULT_EX).flatMap(([cat, list]) => list.map(name => ({ name, cat }))),
+    notes: {}, // exercise name -> permanent note
     settings: { rest: 90, sound: true, autoRest: true }
   };
 }
@@ -505,6 +506,24 @@ function initCalendar() {
 }
 function calMove(step) { const el = $('#cal'); el.scrollTo({ left: (Math.round(el.scrollLeft / el.clientWidth) + step) * el.clientWidth, behavior: 'smooth' }); }
 
+// permanent note of an exercise, shown in every workout
+const exNote = (name, back) => S.notes[name]
+  ? `<button class="ex-note" data-action="ex-note" data-name="${esc(name)}"${back ? ` data-back="${back}"` : ''} aria-label="Edit note">${esc(S.notes[name])}</button>` : '';
+function openNote(name, back) {
+  openPage('Note', `
+    <h3 class="sheet-title">${esc(name)}</h3>
+    <textarea class="note" id="ex-note-text" rows="4" data-name="${esc(name)}" placeholder="e.g. seat on 4, narrow grip">${esc(S.notes[name] || '')}</textarea>
+    <p class="muted small">Saved as you type and shown every time you do this exercise.</p>
+    <button class="btn primary big" data-action="page-back">Done</button>`, back);
+  const t = $('#ex-note-text');
+  t.focus({ preventScroll: true });
+  t.setSelectionRange(t.value.length, t.value.length);
+}
+function setNote(name, text) {
+  if (text.trim()) S.notes[name] = text.trim(); else delete S.notes[name];
+  save();
+  if ($('#ex-0')) render(); // the workout behind
+}
 function exCard(ex, i, w) {
   const prev = lastSetsFor(ex.name, w.editingId);
   const prevSets = prev ? prev.sets : [];
@@ -515,7 +534,8 @@ function exCard(ex, i, w) {
         <h3>${esc(ex.name)}</h3>
         <button class="icon-btn" data-action="ex-menu" data-ex="${i}" aria-label="Options">⋯</button>
       </div>
-      <div class="prev">${prev ? `Last time (${esc(fmtDate(prev.date))}): ${prevSets.map(setTxt).join(', ')}` : 'First time – good luck!'}</div>
+      ${exNote(ex.name)}
+      <div class="prev">${prev ? `Last time: ${esc(fmtDate(prev.date))}` : 'First time – good luck!'}</div>
       <div class="sets-head"><span>Set</span><span>kg</span><span>Reps</span><span></span></div>
       ${ex.sets.map((s, j) => setRow(s, i, j, placeholderFor(ex, j, prevSets), setLabels(ex.sets)[j])).join('')}
       <button class="btn small ghost add-set" data-action="add-set" data-ex="${i}">+ Set</button>
@@ -960,6 +980,7 @@ function openProgress(name, manage) {
   openSheet(`
     <h3 class="sheet-title">${esc(name)}</h3>
     ${exInfo(name)}
+    ${exNote(name, manage ? 'manage' : 'progress') || `<button class="btn small ghost add-note" data-action="ex-note" data-name="${esc(name)}" data-back="${manage ? 'manage' : 'progress'}">+ Note</button>`}
     ${sessions.length ? `<div class="stats">
       ${maxW ? `<div class="stat"><b>${best ? fmtNum(Math.round(e1rm(best.s.w, best.s.r) * 10) / 10) : '–'}</b><span>est. 1RM (kg)</span></div>
       <div class="stat"><b>${fmtNum(maxW)}</b><span>max weight (kg)</span></div>`
@@ -1044,7 +1065,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.10.1</p>`;
+    <p class="muted small center">HandyGym · version 1.11</p>`;
 }
 
 function openManageExercises() {
@@ -1060,6 +1081,7 @@ function renameExercise(name) {
   const entry = S.exercises.find(e => e.name === name);
   entry.fig = entry.fig || name;
   entry.name = nn;
+  if (S.notes[name]) { S.notes[nn] = S.notes[name]; delete S.notes[name]; }
   for (const w of S.workouts) for (const ex of w.exercises) if (ex.name === name) ex.name = nn;
   if (S.active) for (const ex of S.active.exercises) if (ex.name === name) ex.name = nn;
   save(); render(); openProgress(nn, true); toast('Renamed');
@@ -1141,6 +1163,7 @@ async function importFiles(files) {
           active: S.active || d.active || null,
           exercises: Array.isArray(d.exercises) && d.exercises.length ? d.exercises : S.exercises,
           templates: S.templates,
+          notes: S.notes,
           settings: { ...base.settings, ...d.settings }
         };
       }
@@ -1152,6 +1175,7 @@ async function importFiles(files) {
           S.exercises.push((d.exercises || []).find(e => e.name === ex.name) || { name: ex.name, cat: 'Other' });
       }
       for (const t of Array.isArray(d.templates) ? d.templates : []) if (!S.templates.some(x => x.id === t.id)) S.templates.push(t);
+      for (const [name, text] of Object.entries(d.notes || {})) if (typeof text === 'string' && text && !S.notes[name]) S.notes[name] = text;
     } catch (e) { failed.push(`${f.name}: ${e.message === 'sport' ? 'not a run or football' : 'not a workout (.fit, .json) or a backup (.json)'}`); }
   }
   S.workouts.sort((a, b) => a.start - b.start);
@@ -1414,6 +1438,11 @@ const ACTIONS = {
 
   'ex-info': el => openSheet(`<h3 class="sheet-title">${esc(el.dataset.name)}</h3>${exInfo(el.dataset.name)}<button class="btn block" data-action="close-sheet">Close</button>`),
 
+  'ex-note': el => {
+    const { name, back } = el.dataset;
+    openNote(name, back ? () => openProgress(name, back === 'manage') : null);
+  },
+
   'ex-menu': el => {
     const i = +el.dataset.ex;
     const list = S.active.exercises;
@@ -1421,6 +1450,7 @@ const ACTIONS = {
     const items = [];
     if (i > 0) items.push({ label: 'Move up', fn: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; save(); render(); } });
     if (i < list.length - 1) items.push({ label: 'Move down', fn: () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; save(); render(); } });
+    items.push({ label: S.notes[ex.name] ? 'Edit note' : 'Add note', fn: () => openNote(ex.name) });
     items.push({ label: 'Show progress', fn: () => openProgress(ex.name) });
     items.push({ label: 'Remove exercise', danger: true, fn: () => {
       if (ex.sets.some(s => s.done) && !confirm(`Remove “${ex.name}” and its logged sets?`)) return;
@@ -1489,6 +1519,7 @@ const ACTIONS = {
 };
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'ex-note-text') setNote(e.target.dataset.name, e.target.value);
   if (e.target.id === 'prog-q') $('#prog-list').innerHTML = progressList(e.target.value);
 });
 

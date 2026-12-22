@@ -148,6 +148,12 @@ main { padding: 4px 16px calc(var(--tabs-h) + 110px + env(safe-area-inset-bottom
 .set.shake { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .add-set { width: 100%; margin-top: 6px; }
+.ex-note {
+  display: block; width: 100%; margin: 6px 0; padding: 8px 12px; text-align: left; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: #1c1a10; border-left: 3px solid var(--accent); border-radius: 8px;
+}
+.add-note { width: 100%; margin: 0 0 10px; }
+.sheet .ex-note { margin: 0 0 12px; }
 
 .note {
   width: 100%; min-height: 70px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
