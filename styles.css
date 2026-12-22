@@ -89,6 +89,7 @@ main { padding: 4px 16px calc(var(--tabs-h) + 110px + env(safe-area-inset-bottom
 .chev { color: var(--muted); font-size: 24px; }
 .type-ico { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
 .type-ico svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.type-ico svg.ball { width: 30px; height: 30px; }
 .vol { font-weight: 700; color: var(--accent); white-space: nowrap; font-size: 14px; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }

@@ -140,11 +140,14 @@ const PL_EX = {
   'Zgięcie szyi (Wyciąg)': 'Neck Flexion (Cable)'
 };
 function migrate(d) {
+  // names given automatically up to version 1.6.1 also had the weekday
+  for (const w of [...d.workouts, d.active])
+    if (w && w.name) w.name = w.name.replace(/^(Gym|Run|Football) - (Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/, '$1');
   if ((d.version || 1) >= DATA_VERSION) return d;
   const exName = n => Object.hasOwn(PL_EX, n) ? PL_EX[n] : n;
   const fixWorkout = w => {
     w.type = /^Bieg/.test(w.name) ? 'run' : /^Piłka nożna/.test(w.name) ? 'football' : 'gym';
-    if (/^(Trening – |Bieg|Piłka nożna)/.test(w.name)) w.name = autoName(w.type, w.start);
+    if (/^(Trening – |Bieg|Piłka nożna)/.test(w.name)) w.name = autoName(w.type);
     const m = /^(Bieganie|Piłka nożna): (.*)$/s.exec(w.note || '');
     if (m) {
       w.note = (m[1] === 'Bieganie' ? 'Run: ' : 'Football: ') + m[2].replace(/(\d),(\d)/g, '$1.$2').replace('czas ', 'time ');
@@ -188,8 +191,8 @@ const fmtDay = t => new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', mon
 const fmtDateLong = t => new Date(t).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const fmtTime = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const fmtDur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
-const autoName = (type, t) => `${TYPES[type] || TYPES.gym} - ${new Date(t).toLocaleDateString(LOCALE, { weekday: 'long' })}`;
-const titleOf = w => autoName(w.type, w.start);
+const autoName = type => TYPES[type] || TYPES.gym;
+const titleOf = w => autoName(w.type);
 const hasDur = w => w.end > w.start;
 const durTxt = w => hasDur(w) ? fmtDur(w.end - w.start) : '–';
 const fmtClock = sec => {
@@ -219,8 +222,8 @@ function load() {
     if (d && Array.isArray(d.workouts)) {
       if ((d.version || 1) < DATA_VERSION) {
         try { if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, raw); } catch (e) { /* no room for a backup */ }
-        d = migrate(d);
       }
+      d = migrate(d);
       const base = defaults();
       return { ...base, ...d, settings: { ...base.settings, ...d.settings } };
     }
@@ -297,7 +300,7 @@ const ICON_DUMBBELL = '<svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M
 const TYPE_ICONS = {
   gym: ICON_DUMBBELL,
   run: '<svg viewBox="0 0 24 24"><circle cx="15.5" cy="4.5" r="1.8"/><path d="M7 9.5l4-2 3.5 2-3 5 3.5 2.5V22M11 14.5l-2 3.5H5M14.5 9.5l2 2.5H20"/></svg>',
-  football: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8l3.8 2.8-1.4 4.4H9.6l-1.4-4.4zM12 8V3M15.8 10.8l4.8-1.6M14.4 15.2l3 4M9.6 15.2l-3 4M8.2 10.8L3.4 9.2"/></svg>'
+  football: '<svg class="ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" stroke-width="1.6"/><path stroke-width="1.4" d="M12 7.9L15.9 10.7L14.4 15.3L9.6 15.3L8.1 10.7zM12 7.9L12 4.8M8.3 2.5L12 4.8L15.7 2.5M15.9 10.7L18.8 9.8M19.9 5.6L18.8 9.8L22.2 12.5M14.4 15.3L16.2 17.8M20.6 17.6L16.2 17.8L14.6 21.9M9.6 15.3L7.8 17.8M9.4 21.9L7.8 17.8L3.4 17.6M8.1 10.7L5.2 9.8M1.8 12.5L5.2 9.8L4.1 5.6"/></svg>'
 };
 const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
@@ -434,7 +437,7 @@ function newWorkout(name, exercises = []) {
   return { id: uid(), type: 'gym', name, start: Date.now(), end: null, note: '', exercises };
 }
 function defaultName() {
-  return autoName('gym', Date.now());
+  return autoName('gym');
 }
 function startWorkout(src) {
   if (S.active) { toast(editing() ? 'Save or discard your changes first' : 'You already have a workout in progress'); setTab(activeTab()); return; }
@@ -779,7 +782,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.6.1</p>`;
+    <p class="muted small center">HandyGym · version 1.6.2</p>`;
 }
 
 function openManageExercises() {
