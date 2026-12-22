@@ -1044,7 +1044,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.10</p>`;
+    <p class="muted small center">HandyGym · version 1.10.1</p>`;
 }
 
 function openManageExercises() {

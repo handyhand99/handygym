@@ -24,11 +24,14 @@ const CAT_MUSCLES = {
    a / b = near / far hand relative to the shoulder, l / m = near / far ankle (absolute); two extra numbers fix the elbow / knee.
    Front view (v: 'f'): h = hip centre, T = torso length, a / b = hand relative to its shoulder (x points outwards),
    l / m = ankle offset from the centre and absolute y.
-   p = [main position, other position]; e = equipment. */
+   p = [main position, other position]; e = equipment.
+   bd = how much the spine is rounded (degrees), air / airM = the near / far foot is off the ground and follows the shin,
+   lin = hands and elbows move towards the viewer, so they go in straight lines on the drawing, fn = cyclic movement (phase 0..1),
+   away = seen from behind, the arms are in front of the body and so hidden by it. */
 const G = 92; // ground level
 const GROUND = ['l', 8, 94, 92, 94, 1.5];
 const stand = (o = {}) => ({ h: [50, 50.1], t: 0, a: [1, 27], l: [50, 90], ...o });
-const sit = (o = {}) => ({ h: [38, 66], t: 0, a: [1, 27], l: [59, 90, 57, 68], ...o });
+const sit = (o = {}) => ({ h: [38, 66], t: 0, a: [1, 27], l: [59, 90, 57.8, 69.6], ...o });
 const lie = (o = {}) => ({ h: [58, 64], t: -90, a: [0, -27], l: [80, 90], ...o });
 const front = (o = {}) => ({ h: [50, 51], T: 27, a: [3, 27], l: [6, 90], ...o });
 const fsit = (o = {}) => ({ h: [50, 64], T: 27, a: [3, 27], l: [10, 90, 10, 70], ...o });
@@ -42,7 +45,7 @@ const stool = ['seat', ['l', 38, 74, 38, 94, 2.5], GROUND];
 const inc = { h: [52, 66], t: -52, l: [72, 90, 70, 71] };
 const incE = ['back', ['l', 46, 74, 60, 74, 4], ['l', 50, 74, 50, 94, 2.5], ['l', 34, 62, 34, 94, 2], GROUND];
 
-const pressFlat = [lie({ a: [2, -26] }), lie({ a: [5, -10] })];
+const pressFlat = [lie({ a: [2, -26] }), lie({ a: [8, -9] })];
 const pressInc = [{ ...inc, a: [4, -26] }, { ...inc, a: [9, -8] }];
 const row = (t, e, extra = {}) => {
   const b = { h: [36, 56], t, l: [46, 90], ...extra };
@@ -52,17 +55,17 @@ const hinge = (h, t, a, e, l = [48, 90]) => S([{ h, t, a, l }, stand({ h: [48, 5
 const curl = (e, base = stand) => S([base({ a: [9, 5, 1, 14] }), base({ a: [6, 26, 1, 14] })], e);
 const squat = (h, t, a, e) => S([{ h, t, a, l: [46, 90] }, stand({ h: [45.5, 50.1], a, l: [46, 90] })], [...e, GROUND]);
 const split = e => S([
-  { h: [46, 67], t: 4, a: [1, 27], l: [64, 90], m: [24, 88, 44, 87] },
-  { h: [46, 56], t: 2, a: [1, 27], l: [64, 90], m: [26, 88, 45, 76] }], [...e, GROUND]);
+  { h: [46, 67], t: 4, a: [1, 27], l: [64, 90], m: [26, 88] },
+  { h: [46, 56], t: 2, a: [1, 27], l: [64, 90], m: [26, 88] }], [...e, GROUND]);
 const bulgarian = e => S([
-  { h: [44, 66], t: 12, a: [1, 27], l: [60, 90], m: [21, 70, 40, 86] },
-  { h: [45, 55], t: 6, a: [1, 27], l: [59, 90], m: [21, 70, 40, 75] }], [['l', 8, 74, 28, 74, 4], ['l', 18, 74, 18, 94, 2.5], ...e, GROUND]);
+  { h: [44, 66], t: 12, a: [1, 27], l: [60, 90], m: [21, 70] },
+  { h: [45, 55], t: 6, a: [1, 27], l: [59, 90], m: [21, 70] }], [['l', 8, 74, 28, 74, 4], ['l', 18, 74, 18, 94, 2.5], ...e, GROUND]);
 const legExt = m => S([
-  sit({ t: -12, a: [2, 24], l: [76, 60, 57, 65], ...(m ? { m: [57, 85, 57, 65] } : {}) }),
-  sit({ t: -12, a: [2, 24], l: [55, 85, 57, 65], ...(m ? { m: [57, 85, 57, 65] } : {}) })], [...chair, 'roller']);
+  sit({ t: -12, a: [2, 24], air: 1, l: [77, 63, 57.5, 67], ...(m ? { m: [56, 87, 57.5, 67] } : {}) }),
+  sit({ t: -12, a: [2, 24], air: 1, l: [55, 87, 57.5, 67], ...(m ? { m: [56, 87, 57.5, 67] } : {}) })], [...chair, 'roller']);
 const lyingCurl = () => S([
-  { h: [48, 62], t: 90, a: [8, 20], l: [33, 43, 28, 63], toe: [-5, -6] },
-  { h: [48, 62], t: 90, a: [8, 20], l: [8, 65, 28, 63], toe: [-3, 7] }], [['l', 24, 70, 82, 70, 4], ['l', 34, 70, 34, 94, 2], ['l', 72, 70, 72, 94, 2], 'roller', GROUND]);
+  { h: [48, 62], t: 90, a: [8, 20], l: [33, 43, 28, 63], air: 1 },
+  { h: [48, 62], t: 90, a: [8, 20], l: [8, 65, 28, 63], air: 1 }], [['l', 24, 70, 82, 70, 4], ['l', 34, 70, 34, 94, 2], ['l', 72, 70, 72, 94, 2], 'roller', GROUND]);
 const calf = (e, a) => S([
   stand({ h: [50, 41], a, l: [50, 80], toe: [7, 6] }), stand({ h: [50, 49], a, l: [50, 89], toe: [7, -2] })], [['l', 53, 89, 66, 89, 5], ...e, GROUND]);
 const ohpF = (base, e) => F([base({ a: [3, -26] }), base({ a: [5, -5, 9, 8] })], e);
@@ -71,17 +74,19 @@ const latRaise = (e, one) => F([
 const pull = (w, a, b) => B([
   { h: [50, 43], T: 27, a: a || [w, -5], l: [5, 78, 7, 62] }, { h: [50, 63], T: 27, a: b || [w - 1, -25], l: [5, 98, 6, 82] }], [['l', 18, 11, 82, 11, 3], ['l', 18, 11, 18, 104, 2], ['l', 82, 11, 82, 104, 2]]);
 const pulldown = e => B([
-  fsit({ a: [12, -2, 12, 12] }), fsit({ a: [13, -24] })], [['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], ...e, GROUND]);
-const flyF = (base, e) => F([base({ a: [26, 0] }), base({ a: [-7, 4, 10, 6] })], e);
+  fsit({ a: [12, -2, 9.5, 10.5] }), fsit({ a: [13, -24] })], [['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], ...e, GROUND]);
+const flyF = (base, e) => F([base({ a: [26, 0] }), base({ a: [-8, 2, 0, 4] })], e);
 const seatedRow = (e, o = {}) => S([
   { h: [32, 74], t: -4, a: [8, 15], l: [68, 82, 52, 68], ...o }, { h: [32, 74], t: 12, a: [26, 7], l: [68, 82, 52, 68], ...o }], [...e, GROUND]);
 const pushdown = (e, m) => S([
   stand({ t: 6, a: [4, 27, 0, 14], ...m }), stand({ t: 6, a: [12, 9, 0, 14], ...m })], [...e, GROUND]);
 const crunchCable = (kneel, e) => kneel
-  ? S([{ h: [42, 70], t: 72, a: [12, -1, 6, 13], l: [24, 90, 43, 90] }, { h: [44, 70], t: 12, a: [9, -9, 13, 5], l: [24, 90, 43, 90] }], [...e, GROUND])
-  : S([stand({ h: [46, 52], t: 58, a: [12, -3, 8, 12] }), stand({ h: [49, 51], t: 6, a: [9, -9, 13, 5] })], [...e, GROUND]);
+  ? S([{ h: [42, 70], t: 66, bd: 50, a: [11, -1, 6, 12], l: [24, 90, 43, 90] }, { h: [44, 70], t: 10, bd: 5, a: [9, -8, 12, 5], l: [24, 90, 43, 90] }], [...e, GROUND])
+  : S([stand({ h: [46, 52], t: 52, bd: 50, a: [11, -3, 8, 11] }), stand({ h: [49, 51], t: 6, bd: 5, a: [9, -8, 12, 5] })], [...e, GROUND]);
 const dip = t => S([
   { h: [47, 67], t: t + 8, A: [52, 54], a: 0, l: [31, 82, 48, 87] }, { h: [49, 53], t, A: [52, 54], a: 0, l: [33, 74, 51, 73] }], [['l', 40, 56, 70, 56, 3], ['l', 64, 56, 64, 98, 2.5], ['l', 8, 98, 92, 98, 1.5]]);
+
+const cyc = (fn, e) => ({ ...S([fn(0), fn(.5), fn(.25), fn(.75)], e), fn });
 
 const EXERCISES = {
   // name: [primary muscles, secondary muscles, drawing]
@@ -92,23 +97,23 @@ const EXERCISES = {
   'Incline Bench Press (Dumbbell)': ['chest', 'triceps frontDelts', S(pressInc, [...incE, 'db'])],
   'Incline Bench Press (Smith Machine)': ['chest', 'triceps frontDelts', S(pressInc.map((p, i) => ({ ...p, a: [6, i ? -8 : -25] })), [...incE, ['l', 37, 8, 37, 94, 2.5], 'bar'])],
   'Incline Chest Press (Machine)': ['chest', 'triceps frontDelts', S([sit({ t: -25, a: [22, -15] }), sit({ t: -25, a: [9, 1] })], [...chair, ['lever', 74, 84]])],
-  'Chest Fly (Dumbbell)': ['chest', '', flyF(front, [['l', 50, 18, 50, 58, 20], 'db'])],
+  'Chest Fly (Dumbbell)': ['chest', '', flyF(o => front({ l: [11, 80, 10, 68], ...o }), [['l', 50, 14, 50, 58, 22], 'db'])],
   'Chest Fly (Machine)': ['chest', '', flyF(fsit, [['l', 50, 30, 50, 62, 16], ['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], 'grip', GROUND])],
   'Chest Fly (Cable)': ['chest', '', flyF(front, [['l', 6, 6, 6, 94, 3], ['l', 94, 6, 94, 94, 3], ['cable', 94, 14], GROUND])],
   'Dips': ['chest triceps', 'frontDelts', dip(14)],
   'Triceps Dips': ['triceps', 'chest frontDelts', dip(2)],
   'Seated Dip (Machine)': ['triceps', 'chest frontDelts', S([sit({ a: [8, 25] }), sit({ a: [9, 10] })], [...chair, ['lever', 78, 58]])],
   'Push-Up': ['chest', 'triceps frontDelts', S([
-    { h: [45, 71], t: 72, A: [72, 91], a: 0, l: [8, 87], toe: [2, 6] }, { h: [44, 81], t: 84, A: [72, 91], a: 0, l: [7, 88], toe: [2, 5] }], [GROUND])],
+    { h: [45.5, 71], t: 72, A: [72, 91], a: 0, l: [8, 87], toe: [2, 6] }, { h: [46.8, 81], t: 83, A: [72, 91], a: 0, l: [7, 88], toe: [2, 5] }], [GROUND])],
 
-  'Deadlift (Barbell)': ['glutes erectors hamstrings', 'traps', hinge([33, 66], 62, [-1, 27], ['bar'])],
-  'Trap Bar Deadlift': ['erectors hamstrings glutes', 'quads traps', hinge([35, 69], 42, [-4, 26], ['bar'])],
+  'Deadlift (Barbell)': ['glutes erectors hamstrings', 'traps', hinge([31, 69], 66, [-1, 27], ['bar'])],
+  'Trap Bar Deadlift': ['erectors hamstrings glutes', 'quads traps', hinge([32, 72], 56, [-4, 26.5], ['bar'])],
   'Romanian Deadlift': ['hamstrings glutes', 'erectors', hinge([37, 54], 72, [-7, 25], ['bar'])],
   'Stiff-Leg Deadlift (Barbell)': ['hamstrings glutes', 'erectors traps', hinge([42, 52], 86, [-8, 26], ['bar'])],
   'Seated Cable Deadlift': ['hamstrings glutes', 'erectors', S([
-    { h: [30, 74], t: 52, a: [22, 16], l: [68, 82, 50, 70] }, { h: [30, 74], t: -6, a: [23, 14], l: [68, 82, 50, 70] }], [['l', 16, 81, 46, 81, 4], ['l', 72, 74, 76, 92, 3], ['l', 92, 60, 92, 94, 3], ['cable', 92, 76], GROUND])],
+    { h: [30, 74], t: 52, bd: 14, a: [22, 16], l: [68, 82, 50, 72] }, { h: [30, 74], t: -6, bd: 0, a: [23, 14], l: [68, 82, 50, 72] }], [['l', 16, 81, 46, 81, 4], ['l', 72, 74, 76, 92, 3], ['l', 92, 60, 92, 94, 3], ['cable', 92, 76], GROUND])],
   'Jefferson Curl': ['erectors', 'hamstrings', S([
-    { h: [44, 40], t: 128, a: [-3, 27], l: [48, 78] }, { h: [48, 39], t: 0, a: [2, 27], l: [48, 78] }], [['l', 32, 86, 62, 86, 10], 'bar', ['l', 8, 94, 92, 94, 1.5]])],
+    { h: [43, 40], t: 126, bd: 75, hd: 10, a: [-3, 27], l: [48, 78] }, { h: [48, 39], t: 0, bd: 0, hd: 0, a: [2, 27], l: [48, 78] }], [['l', 32, 86, 62, 86, 10], 'bar', ['l', 8, 94, 92, 94, 1.5]])],
   'Pull-Up': ['lats', 'biceps traps rearDelts', pull(13)],
   'Chin-Up': ['lats biceps', 'traps rearDelts', pull(0, [0, -5, 5, 10], [0, -25, 3, -13])],
   'Lat Pulldown (Cable)': ['lats', 'traps biceps rearDelts', pulldown(['bar0', ['ccable', 50, 0]])],
@@ -123,8 +128,8 @@ const EXERCISES = {
   'Low Row': ['lats traps', 'biceps rearDelts', S([sit({ t: 14, a: [-2, 18] }), sit({ t: 14, a: [18, 20] })], [...stool, 'front', ['lever', 84, 88], ['plate', 84, 84, 8]])],
   'Shrug (Dumbbell)': ['traps', '', B([front({ T: 27, up: 5 }), front({ T: 27, up: 0 })], ['db', GROUND])],
   'Back Extension': ['erectors glutes', 'hamstrings', S([
-    { h: [50, 54], t: 45, a: [5, 8, 11, -3], l: [22, 82] }, { h: [50, 54], t: 122, a: [-3, 9, 8, 9], l: [22, 82] }], [['l', 40, 62, 54, 66, 6], ['l', 48, 66, 48, 94, 2.5], ['l', 15, 80, 24, 90, 3], GROUND])],
-  'Back Extension (Machine)': ['erectors', 'glutes', S([sit({ t: -22, a: [7, 13] }), sit({ t: 34, a: [7, 13] })], [...stool, 'back'])],
+    { h: [50, 54], t: 45, a: [5, 8, 11, -3], l: [22, 82] }, { h: [50, 54], t: 122, a: [-6.7, 6.7, 5.4, 10], l: [22, 82] }], [['l', 40, 62, 54, 66, 6], ['l', 48, 66, 48, 94, 2.5], ['l', 15, 80, 24, 90, 3], GROUND])],
+  'Back Extension (Machine)': ['erectors', 'glutes', S([sit({ t: -22, bd: -8, a: [7, 13] }), sit({ t: 30, bd: 26, a: [7, 13] })], [...stool, 'back'])],
 
   'Squat (Barbell)': ['quads glutes', 'hamstrings adductors', squat([31, 71], 40, [6, 4, 0, 13], ['backbar'])],
   'Front Squat': ['quads glutes', 'adductors erectors', squat([33, 73], 20, [6, -1, 14, 4], ['frontbar'])],
@@ -141,9 +146,9 @@ const EXERCISES = {
   'Leg Curl': ['hamstrings', '', lyingCurl()],
   'Lying Leg Curl': ['hamstrings', '', lyingCurl()],
   'Seated Leg Curl': ['hamstrings', '', S([
-    sit({ t: -12, a: [2, 24], l: [44, 80, 57, 65] }), sit({ t: -12, a: [2, 24], l: [76, 62, 57, 65] })], [...chair, 'roller', ['l', 48, 58, 56, 58, 3.5]])],
+    sit({ t: -12, a: [2, 24], air: 1, l: [44, 82, 57.5, 67] }), sit({ t: -12, a: [2, 24], air: 1, l: [77, 64, 57.5, 67] })], [...chair, 'roller', ['l', 48, 58, 56, 58, 3.5]])],
   'Single-Leg Curl': ['hamstrings', '', S([
-    stand({ t: 14, a: [20, 14], l: [33, 66, 51, 71], m: [50, 90], toe: [-3, 6] }), stand({ t: 14, a: [20, 14], l: [48, 89, 51, 71], m: [52, 90], toe: [7, 1] })], [['l', 78, 34, 78, 94, 3], ['l', 58, 60, 58, 76, 4], ['l', 58, 68, 78, 68, 2.5], 'roller', GROUND])],
+    stand({ t: 14, a: [20, 14], l: [32, 67, 51, 70], m: [50, 90], air: 1 }), stand({ t: 14, a: [20, 14], l: [48, 89, 51, 70], m: [50, 90], air: 1 })], [['l', 78, 34, 78, 94, 3], ['l', 58, 60, 58, 76, 4], ['l', 58, 68, 78, 68, 2.5], 'roller', GROUND])],
   'Hip Thrust': ['glutes', 'hamstrings', S([
     { h: [55, 63], t: -88, a: [20, 7], l: [76, 90] }, { h: [51, 80], t: -58, a: [19, 12], l: [76, 90] }], [['l', 14, 71, 30, 71, 5], ['l', 22, 71, 22, 94, 3], 'hipbar', GROUND])],
   'Hip Abduction': ['glutes', '', F([
@@ -163,12 +168,14 @@ const EXERCISES = {
   'Front Raise': ['frontDelts', '', S([stand({ a: [27, -1] }), stand({ a: [4, 26] })], ['db', GROUND])],
   'Rear Delt Raise (Dumbbell)': ['rearDelts', 'traps', B([
     { h: [50, 50], T: 13, hd: 7, a: [26, -3], l: [6, 90] }, { h: [50, 50], T: 13, hd: 7, a: [1, 26], l: [6, 90] }], ['db', GROUND])],
-  'Rear Delt Raise (Cable)': ['rearDelts', 'traps', B([
-    front({ a: [26, -1] }), front({ a: [-12, -3, 9, 7] })], [['l', 6, 6, 6, 94, 3], ['l', 94, 6, 94, 94, 3], ['xcable', 94, 22], GROUND])],
-  'Powell Raise (Dumbbell)': ['rearDelts', '', S([
-    { h: [36, 66], t: 58, a: [-10, -25], b: [8, 22], l: [22, 90, 30, 82] }, { h: [36, 66], t: 58, a: [7, 26], b: [8, 22], l: [22, 90, 30, 82] }], ['front', ['l', 56, 66, 56, 94, 2.5], 'db', GROUND])],
-  'Face Pull': ['rearDelts traps', '', S([
-    stand({ t: -6, a: [8, -7, -6, -2] }), stand({ t: 0, a: [27, -3, 14, -1] })], [['l', 94, 6, 94, 94, 3], ['cable', 94, 18], GROUND])],
+  'Rear Delt Raise (Cable)': ['rearDelts', 'traps', { ...B([
+    front({ a: [26, -1] }), front({ a: [-14, -2, -3, 2] })], [['l', 6, 6, 6, 94, 3], ['l', 94, 6, 94, 94, 3], ['xcable', 94, 22], GROUND]), away: 1 }],
+  'Powell Raise (Dumbbell)': ['rearDelts', '', { ...B([ // lying on the side on an incline bench
+    { h: [60, 68], T: 27, lean: -52, a: [17, -20, 9, -10.5], b: [6, 14, -4, 12], l: [16, 90, 14, 76], m: [-6, 90, -4, 78] },
+    { h: [60, 68], T: 27, lean: -52, a: [-1, 28, -.5, 14.5], b: [6, 14, -4, 12], l: [16, 90, 14, 76], m: [-6, 90, -4, 78] }],
+  [['l', 24, 52, 58, 79, 5], ['l', 30, 58, 30, 94, 2.5], ['l', 58, 80, 58, 94, 2.5], 'db1', GROUND]), away: 1 }],
+  'Face Pull': ['rearDelts traps', '', { ...S([
+    stand({ t: -6, a: [8, -7, -6, -2] }), stand({ t: 0, a: [27, -3, 14, -1] })], [['l', 94, 6, 94, 94, 3], ['cable', 94, 18], GROUND]), lin: 1 }],
 
   'Bicep Curl (Barbell)': ['biceps', '', curl(['bar', GROUND])],
   'Bicep Curl (Dumbbell)': ['biceps', '', curl(['db', GROUND])],
@@ -182,35 +189,42 @@ const EXERCISES = {
   'Triceps Pushdown (Cable)': ['triceps', '', pushdown([['l', 80, 2, 80, 94, 3], ['l', 66, 2, 80, 2, 3], ['cable', 66, 2], 'grip'])],
   'Single-Arm Triceps Extension (Cable)': ['triceps', '', pushdown([['l', 80, 2, 80, 94, 3], ['l', 66, 2, 80, 2, 3], ['cable', 66, 2], 'grip'], { b: [-3, 26] })],
   'Triceps Extension (Machine)': ['triceps', '', S([sit({ a: [23, 12, 12, 7] }), sit({ a: [14, -6, 12, 7] })], [...chair, ['l', 46, 54, 58, 52, 4], ['l', 54, 54, 54, 94, 2.5], 'grip'])],
-  'Skull Crusher': ['triceps', '', S([lie({ a: [-13, -14, -2, -14] }), lie({ a: [-2, -27, -1, -14] })], [...flat, 'bar'])],
+  'Skull Crusher': ['triceps', '', S([lie({ a: [-15, -13, -2, -14] }), lie({ a: [-2, -27, -1, -14] })], [...flat, 'bar'])],
 
   'Plank': ['core', '', S([
-    { h: [44, 76], t: 82, a: [14, 13, 1, 14], l: [7, 86], toe: [2, 6] }, { h: [44, 74], t: 86, a: [14, 13, 1, 14], l: [7, 86], toe: [2, 6] }], [GROUND])],
+    { h: [46.7, 80], t: 83, a: [14, 13, 1, 14], l: [7, 86], toe: [2, 6] }, { h: [46.7, 79], t: 85, a: [14, 13, 1, 14], l: [7, 86], toe: [2, 6] }], [GROUND])],
   'Kneeling Cable Crunch': ['core', '', crunchCable(true, [['l', 88, 4, 88, 94, 3], ['l', 72, 4, 88, 4, 3], ['cable', 72, 4]])],
   'Standing Cable Crunch': ['core', '', crunchCable(false, [['l', 90, -6, 90, 94, 3], ['l', 74, -6, 90, -6, 3], ['cable', 74, -6]])],
-  'Pulldown Crunch': ['core', '', S([sit({ t: 50, a: [12, -4, 8, 11] }), sit({ t: 0, a: [9, -10, 13, 4] })], [...stool, ['l', 86, 2, 86, 94, 3], ['l', 68, 2, 86, 2, 3], ['cable', 68, 2]])],
+  'Pulldown Crunch': ['core', '', S([sit({ t: 40, bd: 55, a: [11, -4, 8, 11] }), sit({ t: 0, bd: 5, a: [9, -9, 12, 4] })], [...stool, ['l', 86, 2, 86, 94, 3], ['l', 68, 2, 86, 2, 3], ['cable', 68, 2]])],
   'Hanging Leg Raise': ['core', '', S([
-    { h: [48, 62], t: 0, a: [2, -26], l: [86, 56] }, { h: [50, 62], t: 0, a: [0, -26], l: [51, 101] }], [['l', 30, 7, 70, 7, 3], ['l', 30, 7, 30, 104, 2]])],
+    { h: [50, 61], t: -3, bd: 18, air: 1, a: [2, -26], l: [89, 54] }, { h: [50, 62], t: 0, bd: 0, air: 1, a: [0, -26], l: [51, 101.5] }], [['l', 30, 7, 70, 7, 3], ['l', 30, 7, 30, 104, 2]])],
   'Knee Raise': ['core', '', S([
-    { h: [48, 62], t: 0, a: [2, -26], l: [64, 76, 66, 56] }, { h: [50, 62], t: 0, a: [0, -26], l: [51, 101, 51, 82] }], [['l', 30, 7, 70, 7, 3], ['l', 30, 7, 30, 104, 2]])],
+    { h: [50, 61], t: -3, bd: 18, air: 1, a: [2, -26], l: [67, 76, 69, 56] }, { h: [50, 62], t: 0, bd: 0, air: 1, a: [0, -26], l: [50, 102, 51, 82] }], [['l', 30, 7, 70, 7, 3], ['l', 30, 7, 30, 104, 2]])],
   'Straight Leg Raise': ['core', '', S([
-    { h: [52, 87], t: -90, a: [26, 4], l: [66, 50] }, { h: [52, 87], t: -90, a: [26, 4], l: [91, 85] }], [GROUND])],
+    { h: [52, 87], t: -90, a: [26, 4], air: 1, l: [62, 48] }, { h: [52, 87], t: -90, a: [26, 4], air: 1, l: [91.8, 85] }], [GROUND])],
   'Crunch': ['core', '', S([
-    { h: [48, 87], t: -58, a: [-3, -10, 9, -5], l: [72, 90] }, { h: [48, 87], t: -88, a: [-9, -4, 1, -12], l: [72, 90] }], [GROUND])],
+    { h: [48, 87], t: -66, bd: 48, a: [-1, -11, 11, -7], l: [72, 90] }, { h: [48, 87], t: -88, bd: 0, a: [-10, -4, 3, -13], l: [72, 90] }], [GROUND])],
   'Russian Twist': ['core', '', F([
     { h: [50, 70], T: 25, a: [12, 16, 9, 9], b: [-32, 15, -10, 12], l: [9, 82, 11, 62] }, { h: [50, 70], T: 25, a: [-32, 15, -10, 12], b: [12, 16, 9, 9], l: [9, 82, 11, 62] }], ['ball', ['l', 8, 86, 92, 86, 1.5]])],
   'Ab Wheel': ['core', '', S([
-    { h: [40, 73], t: 76, A: [88, 86], a: 0, l: [10, 90, 29, 90] }, { h: [30, 71], t: 48, A: [58, 86], a: 0, l: [10, 90, 29, 90] }], ['wheel', GROUND])],
+    { h: [42, 75], t: 80, bd: 0, A: [90, 86], a: 0, l: [10, 90, 29, 90] }, { h: [32, 71], t: 66, bd: 20, A: [60, 86], a: 0, l: [10, 90, 29, 90] }], ['wheel', GROUND])],
   'Side Bend (Dumbbell)': ['core', '', F([front({ lean: 24, a: [3, 27], b: [0, 21, 9, 11] }), front({ lean: -6, a: [3, 27], b: [0, 21, 9, 11] })], ['db1', GROUND])],
   'Torso Rotation (Cable)': ['core', '', F([
     front({ a: [25, 3], b: [-42, 3, -14, 8] }), front({ a: [-42, 3, -14, 8], b: [25, 3] })], [['l', 4, 14, 4, 94, 3], ['cable1', 4, 28], GROUND])],
 
-  'Treadmill': ['quads calves', 'hamstrings glutes', S([
-    { h: [46, 50], t: 8, a: [10, 10, -4, 13], b: [-6, 20, -9, 9], l: [62, 82, 63, 62], m: [22, 74, 41, 69] }, { h: [46, 50], t: 8, a: [-6, 20, -9, 9], b: [10, 10, -4, 13], l: [22, 74, 41, 69], m: [62, 82, 63, 62] }], [['l', 8, 90, 82, 90, 5], ['l', 80, 90, 86, 42, 3], ['l', 76, 42, 88, 42, 3]])],
-  'Stationary Bike': ['quads', 'hamstrings glutes calves', S([
-    { h: [36, 48], t: 34, a: [20, 14], l: [54, 86], m: [54, 70] }, { h: [36, 48], t: 34, a: [20, 14], l: [54, 70], m: [54, 86] }], [['l', 28, 55, 44, 55, 4], ['l', 36, 55, 42, 92, 3], ['l', 72, 40, 74, 92, 3], ['l', 66, 40, 76, 40, 3], ['plate', 54, 80, 8], ['l', 26, 93, 86, 93, 3]])],
+  'Treadmill': ['quads calves', 'hamstrings glutes', cyc(ph => {
+    const rad = Math.PI / 180, at = (o, g, n) => [o[0] + Math.sin(g * rad) * n, o[1] + Math.cos(g * rad) * n], wave = x => Math.cos(x * 2 * Math.PI);
+    const h = [46, 45 - .8 * wave(ph * 2)];
+    const leg = x => { const th = 9 + 29 * wave(x), k = at(h, th, 20); return [...at(k, th - 14 - 80 * Math.max(0, wave(x - .72)) ** 1.5, 20), ...k]; };
+    const arm = x => { const g = -8 - 30 * wave(x), q = at([0, 0], g, 14); return [...at(q, g + 85, 13), ...q]; };
+    return { h, t: 8, a: arm(ph), b: arm(ph + .5), l: leg(ph), m: leg(ph + .5), air: 1, airM: 1 };
+  }, [['l', 8, 90, 82, 90, 5], ['l', 80, 90, 86, 42, 3], ['l', 76, 42, 88, 42, 3]])],
+  'Stationary Bike': ['quads', 'hamstrings glutes calves', cyc(ph => {
+    const g = ph * 2 * Math.PI, x = 8 * Math.cos(g), y = 8 * Math.sin(g);
+    return { h: [37, 48], t: 34, a: [20, 14], l: [52 + x, 76 + y], m: [52 - x, 76 - y], toe: [8, 2], toeM: [8, 2] };
+  }, [['l', 28, 55, 44, 55, 4], ['l', 36, 55, 42, 92, 3], ['l', 72, 40, 74, 92, 3], ['l', 66, 40, 76, 40, 3], ['plate', 52, 79, 8], ['l', 26, 93, 86, 93, 3]])],
   'Rowing Machine': ['lats quads', 'hamstrings glutes biceps erectors', S([
-    { h: [28, 78], t: -14, a: [13, 13], l: [66, 82] }, { h: [46, 78], t: 22, a: [27, 4], l: [66, 82, 62, 62] }], [['l', 8, 88, 92, 88, 3], 'seat', ['plate', 88, 74, 10], ['cable', 88, 68], ['l', 70, 74, 74, 88, 3], 'grip'])],
+    { h: [28, 78], t: -14, a: [13, 13], l: [66, 82] }, { h: [46, 78], t: 22, a: [27, 4], l: [66, 82] }], [['l', 8, 88, 92, 88, 3], 'seat', ['plate', 88, 74, 10], ['cable', 88, 68], ['l', 70, 74, 74, 88, 3], 'grip'])],
   'Neck Flexion (Cable)': ['neck', '', S([sit({ hd: 38 }), sit({ hd: -16 })], [...stool, ['l', 6, 14, 6, 94, 3], ['hcable', 6, 24]])]
 };
 
@@ -423,12 +437,19 @@ function drawPose(d, p, mus) {
 
   if (d.v === 's') {
     const r = p.t * Math.PI / 180, u = [Math.sin(r), -Math.cos(r)], fr = [-u[1], u[0]];
-    const hip = p.h, sh = add(hip, u, 27);
-    const hr = (p.t + (p.hd || 0)) * Math.PI / 180, hu = [Math.sin(hr), -Math.cos(hr)], neck = add(sh, u, 3), head = add(neck, hu, 9);
+    const bd = (p.bd || 0) * Math.PI / 180, hip = p.h;
+    // point of the spine a units above the hip and the front direction there
+    const spine = a => {
+      if (!bd) return [add(hip, u, a), fr];
+      const c = bd / 27, h0 = r - bd / 2, h1 = h0 + c * a;
+      return [[hip[0] + (Math.cos(h0) - Math.cos(h1)) / c, hip[1] - (Math.sin(h1) - Math.sin(h0)) / c], [Math.cos(h1), Math.sin(h1)]];
+    };
+    const sh = spine(27)[0];
+    const hr = (p.t + (p.bd || 0) / 2 + (p.hd || 0)) * Math.PI / 180, hu = [Math.sin(hr), -Math.cos(hr)], neck = add(sh, u, 3), head = add(neck, hu, 9);
     const frontOf = v => [v[1], -v[0]]; // front side of a limb pointing along v
     const part = (k, o, v, f, len, far) => {
       const [l0, base, list] = SIDE[k], s = len ? len / l0 : 1;
-      const at = q => smooth(mapPts(q, (a, b) => add(add(o, v, a * s), f, b)));
+      const at = q => smooth(mapPts(q, k === 'torso' ? (a, b) => { const [c, n] = spine(a); return add(c, n, b); } : (a, b) => add(add(o, v, a * s), f, b)));
       return (base ? `<path d="${at(base)}" fill="${far ? COL.farBase : COL.base}" stroke="${COL.edge}" stroke-width="1.1"/>` : '')
         + list.map(([m, q]) => {
           const opt = m[0] === '?', c = col(opt ? m.slice(1) : m);
@@ -446,7 +467,9 @@ function drawPose(d, p, mus) {
       const f = frontOf(unit(hip, l));
       return limb(hip, l, 20, 20, (c1, c2) => (c1[0] - c2[0]) * f[0] + (c1[1] - c2[1]) * f[1] > 0 ? c1 : c2);
     };
-    const [el, ha] = arm(p.a), [kn, an] = leg(p.l), toe = add(an, p.toe || [8, 1.5]);
+    const [el, ha] = arm(p.a), [kn, an] = leg(p.l);
+    const airToe = (k, a) => { const v = unit(k, a); return add(add(a, frontOf(v), 7), v, 2.5); };
+    const toe = p.air ? airToe(kn, an) : add(an, p.toe || [8, 1.5]);
     joints.a = add(el, sh, -1); joints.l = kn;
     pts.push(head, add(head, [0, -7]), add(head, [-7, 0]), add(head, [7, 0]), ha, el, kn, an, add(toe, [1, 1]), hip, sh);
     const seg = (k, a, b, far) => { const v = unit(a, b); return part(k, a, v, frontOf(v), dist(a, b), far); };
@@ -468,7 +491,7 @@ function drawPose(d, p, mus) {
     if (has('press')) { const n = unit([0, 0], [8, -8]); back += ln(add(an, [-6 + n[0] * 4, -10]), add(an, [10, 6]), 4, COL.eq); pts.push(add(an, [10, 6])); }
     if (has('wheel')) back += ci(ha, 7, COL.plate);
 
-    if (p.m) { const [k2, a2] = leg(p.m); body += drawLeg(k2, a2, add(a2, a2[0] < k2[0] - 6 ? [1, 6] : [8, 1.5]), true); pts.push(a2, k2); joints.m = k2; }
+    if (p.m) { const [k2, a2] = leg(p.m); body += drawLeg(k2, a2, p.airM ? airToe(k2, a2) : add(a2, p.toeM ? p.toeM : a2[0] < k2[0] - 6 ? [1, 6] : [8, 1.5]), true); pts.push(a2, k2); joints.m = k2; }
     if (p.b) { const [e2, h2] = arm(p.b); body += drawArm(e2, h2, true); pts.push(h2); joints.b = add(e2, sh, -1); }
     const hv = unit(sh, head);
     body += part('neck', sh, hv, [-hv[1], hv[0]], 0) + part('head', head, hu, [-hu[1], hu[0]], 0);
@@ -518,6 +541,8 @@ function drawPose(d, p, mus) {
     };
     const torso = s => (x, y) => add(add(hip, w, x * Q * s), u, y < 42 ? p.T + (42 - y) * Q + (y < 38 ? up * .6 : 0) : (104 - y) / 62 * p.T);
     const under = (a, b, w1, c) => ln(a, b, w1 + 1.6, COL.edge) + ln(a, b, w1, c);
+    const armOf = q => under(q.sh, q.el, 4.6, COL.base) + under(q.el, q.ha, 3, COL.base) + bone('L', q, q.el, q.ha) + bone('U', q, q.sh, q.el);
+    if (d.away) for (const q of sides) body += armOf(q);
     for (const q of sides) {
       body += under(q.hp, q.kn, 7, COL.base) + under(q.kn, q.an, 4, COL.base);
       const o = q.an; body += place('F', (x, y) => [o[0] + (x - 13.6) * Q * q.s, o[1] + (y - 192) * Q * .9]);
@@ -532,14 +557,15 @@ function drawPose(d, p, mus) {
     const poly = [...base.map(q => torso(1)(...q)), ...base.slice(0, -1).reverse().map(q => torso(-1)(...q))];
     body += `<polygon points="${poly.map(q => q.map(f1).join()).join(' ')}" fill="${COL.base}" stroke="${COL.base}" stroke-width="1" stroke-linejoin="round"/>` + place('T', torso(1)) + place('T', torso(-1));
     if (p.hd != null) body += drawHead();
-    for (const q of sides) body += under(q.sh, q.el, 4.6, COL.base) + under(q.el, q.ha, 3, COL.base) + bone('L', q, q.el, q.ha) + bone('U', q, q.sh, q.el);
+    if (!d.away) for (const q of sides) body += armOf(q);
     if (has('db')) for (const q of sides) top += db(q.ha, '#9a9a9a');
-    if (has('db1')) top += db(R.ha, '#9a9a9a');
+    if (has('db1')) { if (d.away) back += db(R.ha, '#9a9a9a'); else top += db(R.ha, '#9a9a9a'); }
     if (has('grip')) for (const q of sides) top += ln(add(q.ha, [0, -4]), add(q.ha, [0, 4]), 3, '#9a9a9a');
     if (has('ball')) top += ci(mix(R.ha, L.ha, .5), 6, '#9a9a9a');
     if (has('bar0')) {
       const y = R.ha[1], o = d.e.some(x => x[0] === 'ccable');
-      top += ln([o ? 20 : 12, y], [o ? 80 : 88, y], 2.4, '#9a9a9a');
+      const rod = ln([o ? 20 : 12, y], [o ? 80 : 88, y], 2.4, '#9a9a9a');
+      if (o) back += rod; else top += rod; // the pulldown bar is in front of the head, seen from behind
       if (!o) for (const x of [14, 86]) top += ln([x, y - 7], [x, y + 7], 4.5, COL.eq);
       pts.push([12, y - 7], [88, y]);
     }
@@ -551,9 +577,29 @@ function drawPose(d, p, mus) {
 const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : typeof a === 'number' ? a + (b - a) * k : a && typeof a === 'object'
   ? Object.fromEntries(Object.keys(a).map(x => [x, b[x] === undefined ? a[x] : lerp(a[x], b[x], k)])) : a;
 
+// vector between two others: turns around the joint, so a straight arm or leg keeps its length
+function turn(v, w, k) {
+  const a = Math.atan2(v[1], v[0]), b = Math.atan2(w[1], w[0]), n = Math.hypot(...v) * (1 - k) + Math.hypot(...w) * k;
+  const g = a + k * (((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  return [Math.cos(g) * n, Math.sin(g) * n];
+}
+function between(d, k) {
+  const [x, y] = d.p, p = lerp(x, y, k);
+  for (const key of d.lin ? [] : ['a', 'b', 'l', 'm']) {
+    const i = x[key], j = y[key], leg = key === 'l' || key === 'm';
+    if (!i || !j || String(i) === String(j) || (d.v !== 's' && (leg || i.length > 2))) continue;
+    const o = leg ? [x.h, y.h, p.h] : [[0, 0], [0, 0], [0, 0]], rel = (q, c) => [q[0] - c[0], q[1] - c[1]];
+    if (i.length > 2) {
+      const e = add(o[2], turn(rel(i.slice(2), o[0]), rel(j.slice(2), o[1]), k));
+      p[key] = [...add(e, turn(rel(i, i.slice(2)), rel(j, j.slice(2)), k)), ...e];
+    } else if (Math.min(dist(i, o[0]), dist(j, o[1])) > (leg ? 37 : 25)) p[key] = add(o[2], turn(rel(i, o[0]), rel(j, o[1]), k));
+  }
+  return p;
+}
 // pose between the two positions (k = 0..1); an elbow / knee given in only one of them is filled in for the other
-function poseAt(name, k) {
+function poseAt(name, k, phase = k / 2) {
   const d = EXERCISES[name][2], m = musclesFor(name);
+  if (d.fn) return drawPose(d, d.fn(phase), m).svg;
   if (!d.ready) {
     for (const key of ['a', 'b', 'l', 'm']) {
       const [x, y] = d.p.map(p => p[key]);
@@ -564,7 +610,7 @@ function poseAt(name, k) {
     }
     d.ready = true;
   }
-  return drawPose(d, lerp(d.p[0], d.p[1], k), m).svg;
+  return drawPose(d, between(d, k), m).svg;
 }
 const boxCache = {};
 function figBox(name) {
@@ -596,7 +642,7 @@ function animateFigures(root) {
     const step = t => {
       if (!svg.isConnected) return;
       const k = (1 - Math.cos((t - t0) / 2600 * 2 * Math.PI)) / 2;
-      svg.innerHTML = poseAt(name, k);
+      svg.innerHTML = poseAt(name, k, (t - t0) / 1300 % 1);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
