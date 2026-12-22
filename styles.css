@@ -223,6 +223,7 @@ main { padding: 4px 16px calc(var(--tabs-h) + 110px + env(safe-area-inset-bottom
 .pk-group[open] summary .chev { transform: translateY(2px) rotate(225deg); }
 .pk-group .pk-cat { color: var(--accent); margin-top: 10px; }
 .pk-group .pk-item:last-child { border-bottom: 0; }
+#prog-list .card { margin: 0 0 10px; }
 .pk-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 13px 12px; border-bottom: 1px solid var(--line); }
 .pk-item:active { background: var(--card2); }
 .pk-item.in { color: var(--accent); }

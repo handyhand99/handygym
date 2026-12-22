@@ -14,8 +14,8 @@ const MUSCLES = {
 // muscles of exercises outside the table, by category (general names come from older data)
 const CAT_MUSCLES = {
   Chest: 'chest', Back: 'lats traps', Legs: 'quads glutes', Shoulders: 'frontDelts sideDelts', Arms: 'biceps triceps',
-  Neck: 'neck', Forearms: 'forearms', Abs: 'core', 'Front delts': 'frontDelts', 'Side delts': 'sideDelts', 'Rear delts': 'rearDelts',
-  Traps: 'traps', Lats: 'lats', Erectors: 'erectors', Biceps: 'biceps', Triceps: 'triceps',
+  Neck: 'neck', Forearms: 'forearms', Core: 'core', 'Front delts': 'frontDelts', 'Side delts': 'sideDelts', 'Rear delts': 'rearDelts',
+  Traps: 'traps', Lats: 'lats', 'Lower back': 'erectors', Glutes: 'glutes', Biceps: 'biceps', Triceps: 'triceps',
   Quads: 'quads', Hamstrings: 'hamstrings', Adductors: 'adductors', Abductors: 'glutes', Calves: 'calves'
 };
 
@@ -102,9 +102,9 @@ const EXERCISES = {
     { h: [45, 71], t: 72, A: [72, 91], a: 0, l: [8, 87], toe: [2, 6] }, { h: [44, 81], t: 84, A: [72, 91], a: 0, l: [7, 88], toe: [2, 5] }], [GROUND])],
 
   'Deadlift (Barbell)': ['glutes erectors hamstrings', 'traps', hinge([33, 66], 62, [-1, 27], ['bar'])],
-  'Trap Bar Deadlift': ['erectors hamstrings glutes', 'traps', hinge([35, 69], 42, [-4, 26], ['bar'])],
+  'Trap Bar Deadlift': ['erectors hamstrings glutes', 'quads traps', hinge([35, 69], 42, [-4, 26], ['bar'])],
   'Romanian Deadlift': ['hamstrings glutes', 'erectors', hinge([37, 54], 72, [-7, 25], ['bar'])],
-  'Stiff-Leg Deadlift (Barbell)': ['glutes erectors hamstrings', 'traps', hinge([42, 52], 86, [-8, 26], ['bar'])],
+  'Stiff-Leg Deadlift (Barbell)': ['hamstrings glutes', 'erectors traps', hinge([42, 52], 86, [-8, 26], ['bar'])],
   'Seated Cable Deadlift': ['hamstrings glutes', 'erectors', S([
     { h: [30, 74], t: 52, a: [22, 16], l: [68, 82, 50, 70] }, { h: [30, 74], t: -6, a: [23, 14], l: [68, 82, 50, 70] }], [['l', 16, 81, 46, 81, 4], ['l', 72, 74, 76, 92, 3], ['l', 92, 60, 92, 94, 3], ['cable', 92, 76], GROUND])],
   'Jefferson Curl': ['erectors', 'hamstrings', S([
@@ -127,10 +127,10 @@ const EXERCISES = {
   'Back Extension (Machine)': ['erectors', 'glutes', S([sit({ t: -22, a: [7, 13] }), sit({ t: 34, a: [7, 13] })], [...stool, 'back'])],
 
   'Squat (Barbell)': ['quads glutes', 'hamstrings adductors', squat([31, 71], 40, [6, 4, 0, 13], ['backbar'])],
-  'Front Squat': ['quads glutes', '', squat([33, 73], 20, [6, -1, 14, 4], ['frontbar'])],
-  'Hack Squat': ['quads glutes', '', S([
+  'Front Squat': ['quads glutes', 'adductors erectors', squat([33, 73], 20, [6, -1, 14, 4], ['frontbar'])],
+  'Hack Squat': ['quads glutes', 'adductors', S([
     { h: [47, 71], t: -36, a: [10, 4, 7, 13], l: [70, 86] }, { h: [37, 57], t: -36, a: [10, 4, 7, 13], l: [70, 86] }], ['back', ['l', 14, 38, 58, 94, 2.5], ['l', 66, 94, 82, 82, 4], ['l', 14, 38, 14, 94, 2.5], GROUND])],
-  'Leg Press': ['quads glutes', 'hamstrings', S([
+  'Leg Press': ['quads glutes', 'hamstrings adductors', S([
     { h: [34, 78], t: -48, a: [18, 20], l: [50, 61], toe: [-4, -7] }, { h: [34, 78], t: -48, a: [18, 20], l: [65, 52], toe: [-4, -7] }].reverse(), ['back', ['l', 30, 86, 44, 86, 4], 'press', ['l', 48, 92, 92, 48, 2.5], GROUND])],
   'Lunges': ['quads glutes', 'hamstrings adductors', split(['db'])],
   'Split Squat (Barbell)': ['quads glutes', 'hamstrings adductors', (d => (d.p.forEach(p => { p.a = [6, 4, 0, 13]; }), d))(split(['backbar']))],
@@ -155,9 +155,9 @@ const EXERCISES = {
   'Seated Calf Raise': ['calves', '', S([
     sit({ h: [36, 63], a: [20, 18], l: [58, 82, 56, 61], toe: [7, 6] }), sit({ h: [36, 65], a: [20, 19], l: [58, 88, 56, 68], toe: [7, -2] })], ['seat', ['l', 36, 73, 36, 94, 2.5], ['l', 61, 90, 74, 90, 5], 'kneepad', GROUND])],
 
-  'Overhead Press (Barbell)': ['frontDelts', 'triceps traps', ohpF(front, ['bar0', GROUND])],
-  'Overhead Press (Dumbbell)': ['frontDelts', 'triceps traps', ohpF(fsit, [['l', 50, 34, 50, 62, 16], ['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], 'db', GROUND])],
-  'Arnold Press': ['frontDelts', 'triceps', F([fsit({ a: [3, -26] }), fsit({ a: [-3, 0, 2, 13] })], [['l', 50, 34, 50, 62, 16], ['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], 'db', GROUND])],
+  'Overhead Press (Barbell)': ['frontDelts', 'sideDelts triceps traps', ohpF(front, ['bar0', GROUND])],
+  'Overhead Press (Dumbbell)': ['frontDelts', 'sideDelts triceps traps', ohpF(fsit, [['l', 50, 34, 50, 62, 16], ['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], 'db', GROUND])],
+  'Arnold Press': ['frontDelts', 'sideDelts triceps', F([fsit({ a: [3, -26] }), fsit({ a: [-3, 0, 2, 13] })], [['l', 50, 34, 50, 62, 16], ['l', 38, 71, 62, 71, 4], ['l', 50, 71, 50, 94, 3], 'db', GROUND])],
   'Lateral Raise (Dumbbell)': ['sideDelts', '', latRaise(['db'])],
   'Lateral Raise (Cable)': ['sideDelts', '', latRaise([['l', 12, 30, 12, 94, 3], ['cable1', 12, 90]], true)],
   'Front Raise': ['frontDelts', '', S([stand({ a: [27, -1] }), stand({ a: [4, 26] })], ['db', GROUND])],
@@ -175,7 +175,7 @@ const EXERCISES = {
   'Bicep Curl (Cable)': ['biceps', '', curl([['l', 88, 30, 88, 94, 3], ['cable', 88, 90], 'grip', GROUND])],
   'Single-Arm Curl (Cable)': ['biceps', '', curl([['l', 88, 30, 88, 94, 3], ['cable', 88, 90], 'grip', GROUND], o => stand({ ...o, b: [-3, 26] }))],
   'Hammer Curl': ['biceps', 'forearms', curl(['dbv', GROUND])],
-  'Reverse Curl (Barbell)': ['biceps', 'forearms', curl(['bar', GROUND])],
+  'Reverse Curl (Barbell)': ['biceps forearms', '', curl(['bar', GROUND])],
   'Seated Bicep Curl': ['biceps', '', curl([...chair, 'db'], sit)],
   'Preacher Curl (Barbell)': ['biceps', '', S([
     sit({ t: 10, a: [13, -4, 10, 9] }), sit({ t: 10, a: [20, 18, 10, 9] })], [...stool, ['l', 46, 48, 58, 60, 5], ['l', 54, 58, 54, 94, 2.5], 'bar'])],
@@ -217,13 +217,12 @@ const EXERCISES = {
 /* ---------- lookups ---------- */
 // category = first main muscle, except for these
 const EX_CAT = {
-  'Deadlift (Barbell)': 'Erectors', 'Stiff-Leg Deadlift (Barbell)': 'Hamstrings', 'Hip Thrust': 'Hamstrings', 'Hip Abduction': 'Abductors',
+  'Deadlift (Barbell)': 'Lower back', 'Hip Abduction': 'Abductors',
   'Reverse Curl (Barbell)': 'Forearms', 'Treadmill': 'Cardio', 'Stationary Bike': 'Cardio', 'Rowing Machine': 'Cardio'
 };
 function exerciseCat(name) {
   if (!EXERCISES[name]) return '';
-  const m = EXERCISES[name][0].split(' ')[0];
-  return EX_CAT[name] || { core: 'Abs', erectors: 'Erectors' }[m] || MUSCLES[m];
+  return EX_CAT[name] || MUSCLES[EXERCISES[name][0].split(' ')[0]];
 }
 function musclesFor(name, cat) {
   const x = EXERCISES[name];

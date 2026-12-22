@@ -14,11 +14,11 @@ const GROUPS = {
   Neck: [],
   Shoulders: ['Front delts', 'Side delts', 'Rear delts'],
   Chest: [],
-  Back: ['Traps', 'Lats', 'Erectors'],
+  Back: ['Traps', 'Lats', 'Lower back'],
   Arms: ['Biceps', 'Triceps'],
   Forearms: [],
-  Abs: [],
-  Legs: ['Quads', 'Hamstrings', 'Adductors', 'Abductors', 'Calves'],
+  Core: [],
+  Legs: ['Quads', 'Hamstrings', 'Glutes', 'Adductors', 'Abductors', 'Calves'],
   Cardio: [],
   Other: []
 };
@@ -275,7 +275,8 @@ function recentExerciseNames(limit = 8) {
   return seen;
 }
 // category of an exercise: chosen by the user (sub), from the exercise table, or the old general one (cat)
-const catFor = e => e.sub || exerciseCat(e.fig || e.name) || (e.cat === 'Core' ? 'Abs' : e.cat) || 'Other';
+const OLD_SUBS = { Abs: 'Core', Erectors: 'Lower back' }; // names used in version 1.7
+const catFor = e => OLD_SUBS[e.sub] || e.sub || exerciseCat(e.fig || e.name) || e.cat || 'Other';
 function catOf(name) { return catFor(S.exercises.find(e => e.name === name) || { name }); }
 // renamed exercises keep their illustration
 function figOf(name) { return (S.exercises.find(e => e.name === name) || {}).fig || name; }
@@ -721,17 +722,16 @@ function yearStrips() {
   return `<button class="year-btn" data-action="years" aria-expanded="${yearsOpen}">${block(now, '<i class="chev"></i>')}</button>
     <div id="years-more"${yearsOpen ? '' : ' hidden'}>${others.map(y => block(y)).join('')}</div>`;
 }
-function viewProgress() {
-  const names = {};
+// exercises done so far, in categories; a search opens the matching ones
+function progressList(q = '') {
+  const names = {}, n = norm(q);
   for (const w of S.workouts) for (const ex of w.exercises) {
     names[ex.name] = names[ex.name] || { n: 0, last: 0 };
     names[ex.name].n++;
     names[ex.name].last = Math.max(names[ex.name].last, w.start);
   }
-  const list = Object.entries(names).sort((a, b) => b[1].last - a[1].last);
-  if (!S.workouts.length) return `<div class="empty">Your year overview and progress in each exercise will appear here after your first saved workout.</div>`;
-  return yearStrips() + (list.length ? '<h2 class="sec">Exercises</h2>' : '') + list.map(([name, info]) => {
-    const best = bestFor(name);
+  const item = name => {
+    const best = bestFor(name), info = names[name];
     return `
       <button class="card row-btn" data-action="prog-open" data-name="${esc(name)}">
         ${fig(name)}
@@ -742,7 +742,18 @@ function viewProgress() {
         ${best ? `<div class="center"><div class="vol">${setTxt(best.s)}</div><div class="muted small">record</div></div>` : ''}
         <span class="chev">›</span>
       </button>`;
-  }).join('');
+  };
+  const list = Object.keys(names).filter(name => norm(name).includes(n)).sort((a, b) => names[b].last - names[a].last);
+  if (!list.length) return '<p class="muted center">No results</p>';
+  const recent = list.slice(0, 8);
+  return (n ? '' : groupBox('Recently used', recent.length, recent.map(item).join('')))
+    + groupedList(list.map(name => S.exercises.find(e => e.name === name) || { name }), item, !!n);
+}
+function viewProgress() {
+  if (!S.workouts.length) return `<div class="empty">Your year overview and progress in each exercise will appear here after your first saved workout.</div>`;
+  return yearStrips() + (S.workouts.some(w => w.exercises.length) ? `<h2 class="sec">Exercises</h2>
+    <input id="prog-q" class="search" type="search" placeholder="Search exercises…" autocomplete="off" autocorrect="off" enterkeyhint="search">
+    <div id="prog-list">${progressList()}</div>` : '');
 }
 
 function exInfo(name) {
@@ -844,7 +855,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.7</p>`;
+    <p class="muted small center">HandyGym · version 1.8</p>`;
 }
 
 function openManageExercises() {
@@ -1190,6 +1201,10 @@ const ACTIONS = {
     S = defaults(); localStorage.removeItem(BACKUP_KEY); stopRest(); save(); render(); toast('Data deleted');
   }
 };
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'prog-q') $('#prog-list').innerHTML = progressList(e.target.value);
+});
 
 document.addEventListener('click', e => {
   if (!e.target.closest('.page-more')) togglePageMenu(false); // any other tap closes the menu
