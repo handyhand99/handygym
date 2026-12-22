@@ -269,6 +269,10 @@ function setLabels(sets) { let n = 0; return sets.map(s => s.t === 'warmup' ? 'W
 /* ---------- navigation ---------- */
 let tab = sessionStorage.getItem('tab') || 'workout';
 const TITLES = { workout: 'Dashboard', history: 'History', progress: 'Summary', settings: 'More' };
+// a saved workout is edited in History, a new one is logged on the Dashboard
+const editing = () => !!(S.active && S.active.editingId);
+const activeTab = () => editing() ? 'history' : 'workout';
+let histScroll = 0;
 const VIEWS = { workout: viewWorkout, history: viewHistory, progress: viewProgress, settings: viewSettings };
 
 function setTab(t) {
@@ -280,7 +284,7 @@ function setTab(t) {
 }
 function render() {
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#title').textContent = tab === 'workout' && S.active ? 'Workout' : TITLES[tab];
+  $('#title').textContent = S.active && tab === activeTab() ? (editing() ? 'Edit workout' : 'Workout') : TITLES[tab];
   $('#view').innerHTML = VIEWS[tab]();
   initCalendar();
   tick();
@@ -297,9 +301,9 @@ const TYPE_ICONS = {
 };
 const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-function viewWorkout() {
+function viewWorkout() { return S.active && !editing() ? viewActive() : viewStart(); }
+function viewActive() {
   const w = S.active;
-  if (!w) return viewStart();
 
   return `
     ${w.editingId ? `<div class="editing-banner">Editing saved workout from ${esc(fmtDate(w.start))}</div>` : ''}
@@ -425,7 +429,7 @@ function defaultName() {
   return autoName('gym', Date.now());
 }
 function startWorkout(src) {
-  if (S.active) { toast('You already have a workout in progress'); setTab('workout'); return; }
+  if (S.active) { toast(editing() ? 'Save or discard your changes first' : 'You already have a workout in progress'); setTab(activeTab()); return; }
   const exercises = src
     ? src.exercises.map(e => ({ name: e.name, sets: e.sets.map(s => ({ w: null, r: null, done: false, ...(s.t ? { t: s.t } : {}) })) }))
     : [];
@@ -473,7 +477,7 @@ function finishWorkout() {
   save();
   render();
 
-  if (w.editingId) { toast('Changes saved'); return; }
+  if (w.editingId) { window.scrollTo(0, histScroll); toast('Changes saved'); return; }
   openSheet(`
     <div class="center">
       <div style="font-size:48px">💪</div>
@@ -487,10 +491,12 @@ function finishWorkout() {
 }
 
 function discardActive() {
+  const wasEdit = editing();
   S.active = null;
   stopRest();
   save();
   render();
+  if (wasEdit) window.scrollTo(0, histScroll);
 }
 
 /* ---------- exercise picker ---------- */
@@ -542,6 +548,7 @@ function addExercise(name) {
    VIEW: History
    ========================================================= */
 function viewHistory() {
+  if (editing()) return viewActive();
   if (!S.workouts.length) return `<div class="empty">No workouts yet.<br>Finish your first workout and it will show up here.</div>`;
   let html = '', lastMonth = '';
   for (let i = S.workouts.length - 1; i >= 0; i--) {
@@ -625,12 +632,18 @@ function yearStrip(year, count) {
   const width = Math.ceil(n / 7) * step + 11 * gap - (step - cell);
   return `<svg class="year-strip" viewBox="0 0 ${width.toFixed(1)} ${(top + 7 * step - (step - cell)).toFixed(1)}" role="img" aria-label="Workout days in ${year}">${labels}${cells}</svg>`;
 }
+// only the current year is shown; tapping it opens / closes the earlier ones
+let yearsOpen = false;
 function yearStrips() {
-  const count = workoutsPerDay(), total = {};
+  const count = workoutsPerDay(), now = new Date().getFullYear(), total = { [now]: 0 };
   for (const w of S.workouts) { const y = new Date(w.start).getFullYear(); total[y] = (total[y] || 0) + 1; }
-  return Object.keys(total).sort((a, b) => b - a).map(y => `
-    <div class="year-head"><h2>${y}</h2><span>${total[y]} ${ICON_DUMBBELL}</span></div>
-    <div class="card year">${yearStrip(+y, count)}</div>`).join('');
+  const block = (y, chev = '') => `
+    <div class="year-head"><h2>${y}${chev}</h2><span>${total[y]} ${ICON_DUMBBELL}</span></div>
+    <div class="card year">${yearStrip(+y, count)}</div>`;
+  const others = Object.keys(total).filter(y => +y !== now).sort((a, b) => b - a);
+  if (!others.length) return block(now);
+  return `<button class="year-btn" data-action="years" aria-expanded="${yearsOpen}">${block(now, '<i class="chev"></i>')}</button>
+    <div id="years-more"${yearsOpen ? '' : ' hidden'}>${others.map(y => block(y)).join('')}</div>`;
 }
 function viewProgress() {
   const names = {};
@@ -665,7 +678,7 @@ function exInfo(name) {
 }
 let progMetric = 'vol';
 let progName = '';
-function openProgress(name) {
+function openProgress(name, manage) {
   progName = name;
   const sessions = exerciseSessions(name);
   const best = bestFor(name);
@@ -673,7 +686,7 @@ function openProgress(name) {
   openSheet(`
     <h3 class="sheet-title">${esc(name)}</h3>
     ${exInfo(name)}
-    <div class="stats">
+    ${sessions.length ? `<div class="stats">
       <div class="stat"><b>${best ? fmtNum(Math.round(best.v * 10) / 10) : '–'}</b><span>est. 1RM (kg)</span></div>
       <div class="stat"><b>${maxW ? fmtNum(maxW) : '–'}</b><span>max weight (kg)</span></div>
       <div class="stat"><b>${sessions.length}</b><span>sessions</span></div>
@@ -685,13 +698,17 @@ function openProgress(name) {
       <button data-action="prog-metric" data-m="e1rm">1RM</button>
     </div>
     <div class="card" id="prog-chart"></div>
-    <h2 class="sec">History</h2>
+    <h2 class="sec">History</h2>` : '<div class="empty">No sessions with this exercise yet.</div>'}
     ${sessions.slice().reverse().map(s => `
       <div class="card detail-ex row">
         <div class="grow"><b>${esc(fmtDate(s.t))}</b>
         <div class="muted small" style="margin-top:4px">${s.sets.map(setTxt).join(' · ')}</div></div>
         ${best && s.best && s.best.s === best.s ? '<span class="pr">🏆 RECORD</span>' : ''}
-      </div>`).join('')}`);
+      </div>`).join('')}
+    ${manage ? `<h2 class="sec">Options</h2>
+    <button class="btn block" data-action="ex-rename">Rename</button>
+    <button class="btn block" data-action="ex-cat">Change category (${esc(catOf(name))})</button>
+    <button class="btn block danger" data-action="ex-remove">Remove from list</button>` : ''}`);
   drawChart();
 }
 function drawChart() {
@@ -730,27 +747,8 @@ function drawChart() {
    VIEW: More (settings)
    ========================================================= */
 function viewSettings() {
-  const st = S.settings;
-  const restOpts = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
-  const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const custom = S.exercises.length;
   return `
-    <h2 class="sec">Rest between sets</h2>
-    <div class="card">
-      <div class="set-row">
-        <span>Rest time</span>
-        <select data-setting="rest">${restOpts.map(v => `<option value="${v}"${v === st.rest ? ' selected' : ''}>${v ? fmtClock(v) : 'off'}</option>`).join('')}</select>
-      </div>
-      <div class="set-row">
-        <span>Start after ticking off a set</span>
-        <input type="checkbox" class="switch" data-setting="autoRest"${st.autoRest ? ' checked' : ''}>
-      </div>
-      <div class="set-row">
-        <span>Sound when rest ends</span>
-        <input type="checkbox" class="switch" data-setting="sound"${st.sound ? ' checked' : ''}>
-      </div>
-    </div>
-
     <h2 class="sec">Exercises</h2>
     <div class="card">
       <button class="row-btn set-row" data-action="manage-ex">
@@ -760,62 +758,48 @@ function viewSettings() {
 
     <h2 class="sec">Backup</h2>
     <div class="card">
-      <p class="muted small" style="margin-top:0">Your data is stored only on this phone. Make a backup from time to time, e.g. to the Files app or iCloud Drive.</p>
       <button class="btn block primary" data-action="export">Export data (JSON)</button>
       <button class="btn block" data-action="import">Import from file</button>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
     </div>
-
-    ${standalone ? '' : `
-    <h2 class="sec">Install on iPhone</h2>
-    <div class="card">
-      <ol class="howto">
-        <li>Open this page in <b>Safari</b>.</li>
-        <li>Tap <b>Share</b> (the square with an arrow).</li>
-        <li>Choose <b>Add to Home Screen</b>.</li>
-        <li>Launch the app from its icon – it works offline too.</li>
-      </ol>
-    </div>`}
 
     <h2 class="sec">Data</h2>
     <div class="card">
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.4</p>`;
+    <p class="muted small center">HandyGym · version 1.5</p>`;
 }
 
 function openManageExercises() {
   openSheet(`
     <h3 class="sheet-title">Exercise list</h3>
-    <p class="muted small" style="margin-top:0">Tap an exercise to rename or remove it. Add new ones during a workout with “Add exercise”.</p>
+    <p class="muted small" style="margin-top:0">Tap an exercise to see its history. Add new ones during a workout with “Add exercise”.</p>
     ${CATS.map(c => {
       const items = S.exercises.filter(e => e.cat === c);
       return items.length ? `<div class="pk-cat">${c}</div>` + items.map(e => `<button class="pk-item" data-action="ex-edit" data-name="${esc(e.name)}">${fig(e.name)}<span class="grow">${esc(e.name)}</span><span class="chev">›</span></button>`).join('') : '';
     }).join('')}`);
 }
-function editExercise(name) {
-  actionSheet(name, [
-    { label: 'Rename', fn: () => {
-      const nn = (prompt('New exercise name:', name) || '').trim();
-      if (!nn || nn === name) return openManageExercises();
-      if (S.exercises.some(e => e.name === nn)) { toast('That exercise already exists'); return openManageExercises(); }
-      const entry = S.exercises.find(e => e.name === name);
-      entry.fig = entry.fig || name;
-      entry.name = nn;
-      for (const w of S.workouts) for (const ex of w.exercises) if (ex.name === name) ex.name = nn;
-      if (S.active) for (const ex of S.active.exercises) if (ex.name === name) ex.name = nn;
-      save(); render(); openManageExercises(); toast('Renamed');
-    } },
-    { label: 'Change category', fn: () => actionSheet('Category: ' + name, CATS.map(c => ({ label: c, fn: () => {
-      S.exercises.find(e => e.name === name).cat = c; save(); openManageExercises();
-    } }))) },
-    { label: 'Remove from list', danger: true, fn: () => {
-      if (!confirm(`Remove “${name}” from the list? Your workout history will be kept.`)) return openManageExercises();
-      S.exercises = S.exercises.filter(e => e.name !== name);
-      save(); render(); openManageExercises();
-    } }
-  ]);
+function renameExercise(name) {
+  const nn = (prompt('New exercise name:', name) || '').trim();
+  if (!nn || nn === name) return;
+  if (S.exercises.some(e => e.name === nn)) { toast('That exercise already exists'); return; }
+  const entry = S.exercises.find(e => e.name === name);
+  entry.fig = entry.fig || name;
+  entry.name = nn;
+  for (const w of S.workouts) for (const ex of w.exercises) if (ex.name === name) ex.name = nn;
+  if (S.active) for (const ex of S.active.exercises) if (ex.name === name) ex.name = nn;
+  save(); render(); openProgress(nn, true); toast('Renamed');
+}
+function changeCategory(name) {
+  actionSheet('Category: ' + name, CATS.map(c => ({ label: c, fn: () => {
+    S.exercises.find(e => e.name === name).cat = c; save(); openProgress(name, true); toast('Category changed');
+  } })));
+}
+function removeExercise(name) {
+  if (!confirm(`Remove “${name}” from the list? Your workout history will be kept.`)) return;
+  S.exercises = S.exercises.filter(e => e.name !== name);
+  save(); render(); openManageExercises();
 }
 
 async function exportData() {
@@ -1071,19 +1055,28 @@ const ACTIONS = {
   },
   'hist-edit': el => {
     if (S.active) { alert('Finish or cancel your current workout first.'); return; }
+    histScroll = window.scrollY;
     const w = clone(S.workouts.find(x => x.id === el.dataset.id));
     w.editingId = w.id;
     w.id = uid();
     w.exercises.forEach(ex => ex.sets.forEach(s => s.done = true));
     S.active = w;
-    save(); closeSheet(); setTab('workout');
+    save(); closeSheet(); setTab('history');
   },
 
+  years: el => {
+    yearsOpen = !yearsOpen;
+    el.setAttribute('aria-expanded', yearsOpen);
+    $('#years-more').hidden = !yearsOpen;
+  },
   'prog-open': el => openProgress(el.dataset.name),
   'prog-metric': el => { progMetric = el.dataset.m; drawChart(); },
 
   'manage-ex': () => openManageExercises(),
-  'ex-edit': el => editExercise(el.dataset.name),
+  'ex-edit': el => openProgress(el.dataset.name, true),
+  'ex-rename': () => renameExercise(progName),
+  'ex-cat': () => changeCategory(progName),
+  'ex-remove': () => removeExercise(progName),
 
   export: () => exportData(),
   import: () => $('#import-file').click(),
@@ -1118,11 +1111,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.setting) {
-    S.settings[t.dataset.setting] = t.type === 'checkbox' ? t.checked : +t.value;
-    save();
-    toast('Saved');
-  } else if (t.id === 'import-file' && t.files[0]) {
+  if (t.id === 'import-file' && t.files[0]) {
     importData(t.files[0]);
     t.value = '';
   }
