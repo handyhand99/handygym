@@ -182,6 +182,12 @@ main { padding: 4px 16px calc(var(--tabs-h) + 110px + env(safe-area-inset-bottom
   transform: translateY(100%); transition: transform .25s cubic-bezier(.2,.8,.2,1);
   -webkit-overflow-scrolling: touch;
 }
+/* exercise search: only the list scrolls, so typing never moves the window */
+.sheet-panel:has(#pk-q) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.sheet-panel:has(#pk-q) > * { flex: none; }
+.sheet-panel > #pk-list { flex: 1; min-height: 0; overflow-y: auto; margin: 6px -16px 0; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sheet-panel:has(#pk-q:focus) > #pk-list { padding-bottom: 50dvh; } /* room above the keyboard */
+#prog-list { min-height: 80dvh; }
 .sheet.open { pointer-events: auto; }
 .sheet.open .sheet-bg { opacity: 1; }
 .sheet.open .sheet-panel { transform: none; }
@@ -279,6 +285,20 @@ main { padding: 4px 16px calc(var(--tabs-h) + 110px + env(safe-area-inset-bottom
 .overview.open .mm-toggle { top: 74px; bottom: auto; }
 .overview.open .mm-toggle .chev { transform: translateY(3px) rotate(225deg); }
 .overview.open .mm-more { display: block; }
+/* month and year: more numbers, one per line */
+.ov-stats.list { gap: 9px; }
+.ov-stats.list div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.ov-stats.list span { margin: 0; }
+.ov-stats.list b { font-size: 17px; }
+.overview.period .mm-fig { width: 146px; margin-right: 20px; }
+.overview.period.open .mm-fig { width: 100%; margin: 16px auto 0; }
+.overview.period.open .ov-stats { display: grid; gap: 9px; }
+.overview.period.open .ov-stats div { text-align: left; border: 0; }
+.overview.period.open .mm-toggle { position: static; margin: 0 auto; }
+.sport-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sport-stats span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.sport-stats b { font-size: 19px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sport-label { margin: 16px 0 6px; }
 .mm-exs { padding: 6px 0 8px; }
 .mm-ex { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 8px; text-align: left; font-size: 15px; }
 .mm-ex .ex-fig { width: 40px; height: 40px; border-radius: 9px; }

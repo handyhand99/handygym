@@ -213,6 +213,8 @@ const fmtClock = sec => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 };
 const e1rm = (w, r) => (w && r) ? w * (1 + r / 30) : 0; // Epley formula
+// order of sets for records: any set with weight by its 1RM, above sets without weight by their reps
+const setRank = s => e1rm(s.w, s.r) ? 1e6 + e1rm(s.w, s.r) : s.r || 0;
 const setTxt = s => s.w != null ? `${fmtNum(s.w)} kg × ${fmtNum(s.r)}` : `${fmtNum(s.r)} reps`;
 const setCount = w => w.exercises.reduce((a, ex) => a + ex.sets.length, 0);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -264,7 +266,7 @@ function bestFor(name, excludeId) {
   for (const w of S.workouts) {
     if (w.id === excludeId) continue;
     for (const ex of w.exercises) if (ex.name === name)
-      for (const s of ex.sets) { const v = e1rm(s.w, s.r); if (v && (!best || v > best.v)) best = { v, s }; }
+      for (const s of ex.sets) { const v = setRank(s); if (v && (!best || v > best.v)) best = { v, s }; }
   }
   return best;
 }
@@ -361,6 +363,7 @@ function removeFromWorkout(i) {
 function viewStart() {
   return `
     ${calendar()}
+    <div id="month-map"></div>
     <button class="btn primary big" data-action="start">Start workout</button>
     <h2 class="sec">Templates</h2>
     ${S.templates.map(t => `
@@ -481,6 +484,12 @@ function calTitle() {
   $('#cal-title').textContent = new Date(Math.floor(m / 12), m % 12, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
   $('[data-action="cal-prev"]').disabled = m <= from;
   $('[data-action="cal-next"]').disabled = m >= to;
+  const map = $('#month-map');
+  if (map.dataset.m === String(m)) return;
+  const open = !!$('.mmap.open', map);
+  map.dataset.m = m;
+  map.innerHTML = periodCard(S.workouts.filter(w => monthIdx(w.start) === m));
+  if (open && $('.mmap', map)) toggleMap($('.mmap', map), true);
 }
 function initCalendar() {
   const el = $('#cal');
@@ -571,7 +580,7 @@ function finishWorkout() {
   for (const ex of clean.exercises) {
     const prevBest = bestFor(ex.name, w.editingId);
     let top = null;
-    for (const s of ex.sets) { const v = e1rm(s.w, s.r); if (v && (!top || v > top.v)) top = { v, s }; }
+    for (const s of ex.sets) { const v = setRank(s); if (v && (!top || v > top.v)) top = { v, s }; }
     if (top && prevBest && top.v > prevBest.v + 0.01) records.push({ name: ex.name, s: top.s, prev: prevBest.s });
   }
 
@@ -632,21 +641,20 @@ let pickSlot = null, pickAll = true; // place of the template being filled, and 
 function openPicker(slot = null) {
   pickSlot = slot;
   pickAll = !slot;
-  openSheet(`
-    <h3 class="sheet-title">${slot ? esc(partLabel(slot.part)) : 'Add exercise'}</h3>
+  openPage(slot ? partLabel(slot.part) : 'Add exercise', `
     <input id="pk-q" class="search" type="search" placeholder="Search or type a new name…" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="pk-list"></div>`);
   const q = $('#pk-q');
-  q.addEventListener('input', () => renderPicker(q.value));
+  q.addEventListener('input', () => { renderPicker(q.value); $('#pk-list').scrollTop = 0; });
   renderPicker('');
 }
 function renderPicker(q) {
   const n = norm(q);
   const inWk = new Set((S.active?.exercises || []).map(e => e.name));
   const item = name => `<button class="pk-item ${inWk.has(name) ? 'in' : ''}" data-action="pk-add" data-name="${esc(name)}">${fig(name)}<span class="grow">${esc(name)}</span>${inWk.has(name) ? '<span class="small">✓ in workout</span>' : ''}</button>`;
-  let html = '';
+  let html = '', create = ''; // the card for a new exercise goes below the results, so they stay in place
   if (n && !S.exercises.some(e => norm(e.name) === n)) {
-    html += `
+    create = `
       <div class="card create">
         <div>New exercise: <b>${esc(q.trim())}</b></div>
         <div class="row" style="margin-top:10px">
@@ -658,7 +666,7 @@ function renderPicker(q) {
   if (!pickAll) { // only the body part of the template, last used first
     const used = recentExerciseNames(Infinity), rank = e => (used.indexOf(e.name) + 1) || Infinity;
     const list = S.exercises.filter(e => trains(e, pickSlot.part) && norm(e.name).includes(n)).sort((a, b) => rank(a) === rank(b) ? 0 : rank(a) - rank(b));
-    $('#pk-list').innerHTML = html + (list.map(e => item(e.name)).join('') || '<p class="muted center">No results</p>')
+    $('#pk-list').innerHTML = (list.map(e => item(e.name)).join('') || '<p class="muted center">No results</p>') + create
       + '<button class="btn ghost block" data-action="pk-all">Show all exercises</button>';
     return;
   }
@@ -667,7 +675,7 @@ function renderPicker(q) {
     if (recent.length) html += groupBox('Recently used', recent.length, recent.map(item).join(''));
   }
   html += groupedList(S.exercises.filter(e => !n || norm(e.name).includes(n)), item, !!n);
-  $('#pk-list').innerHTML = html || '<p class="muted center">No results</p>';
+  $('#pk-list').innerHTML = (html || '<p class="muted center">No results</p>') + create;
 }
 function addExercise(name) {
   const prev = lastSetsFor(name, S.active.editingId);
@@ -733,18 +741,45 @@ function viewHistory() {
 }
 // duration and sets next to a small body; tapping the body opens the full muscle map
 function overview(w) {
+  return bodyCard(w, { Duration: durTxt(w), ...(w.exercises.length ? { Sets: setCount(w) } : {}) });
+}
+// the same for all workouts of a month or year, with the sets of each exercise added up
+function periodCard(workouts, football) {
+  const byName = new Map();
+  for (const w of workouts) for (const ex of w.exercises) {
+    if (!byName.has(ex.name)) byName.set(ex.name, { name: ex.name, sets: [] });
+    byName.get(ex.name).sets.push(...ex.sets);
+  }
+  const sum = (list, f) => list.reduce((a, w) => a + f(w), 0), of = type => workouts.filter(w => w.type === type);
+  return bodyCard({ exercises: [...byName.values()].sort((a, b) => b.sets.length - a.sets.length) }, {
+    Workouts: workouts.length,
+    Sets: sum(workouts, setCount),
+    Running: kmSum(of('run')),
+    ...(football ? { Football: kmSum(of('football')) } : {}),
+    Time: hoursTxt(sum(workouts, timeOf))
+  }, true);
+}
+// distance (m) and time (s) of a run or match: from the watch file, or from the note of older ones
+function activityOf(w) {
+  if (w.type === 'gym') return { dist: 0, time: 0 };
+  if (w.run) return w.run;
+  const km = /([\d.]+) km/.exec(w.note || ''), t = /time ([\d:]+)/.exec(w.note || '');
+  return { dist: km ? Math.round(parseFloat(km[1]) * 1000) : 0, time: t ? t[1].split(':').reduce((a, x) => a * 60 + +x, 0) : 0 };
+}
+const timeOf = w => activityOf(w).time * 1000 || Math.max(0, w.end - w.start);
+const kmSum = list => `${(list.reduce((a, w) => a + activityOf(w).dist, 0) / 1000).toFixed(1).replace(/\.0$/, '')} km`;
+const hoursTxt = ms => ms >= 36e6 ? `${Math.round(ms / 36e5)} h` : fmtDur(ms);
+function bodyCard(w, numbers, always) {
   const stats = `
-      <div class="ov-stats">
-        <div><span>Duration</span><b>${durTxt(w)}</b></div>
-        ${w.exercises.length ? `<div><span>Sets</span><b>${setCount(w)}</b></div>` : ''}
-      </div>`;
+      <div class="ov-stats${always ? ' list' : ''}">${Object.entries(numbers).map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
   const list = muscleSets(w, catOf, figOf);
+  if (!list.length && always) return `<div class="card overview period">${stats}<div class="mm-fig">${bodyFigures(new Map())}</div></div>`;
   if (!list.length) return `<div class="card overview open">${stats}</div>`;
   const worked = w.exercises.map(ex => Object.fromEntries(muscleSets({ exercises: [ex] }, catOf, figOf)));
   const exRow = (ex, i, k) => worked[i][k] ? `
           <button class="mm-ex" data-action="mm-ex" data-i="${i}" data-name="${esc(ex.name)}">${fig(ex.name)}<span class="grow">${esc(ex.name)}</span><span>${worked[i][k]}</span></button>` : '';
   return `
-    <div class="card overview mmap">${stats}
+    <div class="card overview mmap${always ? ' period' : ''}">${stats}
       <div class="mm-fig" data-action="mm-open">${bodyFigures(new Map(list.map(([k, v]) => [k, v / list[0][1]])))}</div>
       <button class="mm-toggle" data-action="mm-toggle" aria-label="Muscle map" aria-expanded="false"><i class="chev"></i></button>
       <div class="mm-more">
@@ -806,15 +841,16 @@ function exerciseSessions(name) {
   for (const w of S.workouts) {
     const ex = w.exercises.find(e => e.name === name);
     if (!ex) continue;
-    let best = null, maxW = 0, vol = 0, reps = 0;
+    let best = null, maxW = 0, maxR = 0, vol = 0, reps = 0;
     for (const s of ex.sets) {
-      const v = e1rm(s.w, s.r);
+      const v = setRank(s);
       if (v && (!best || v > best.v)) best = { v, s };
       maxW = Math.max(maxW, s.w || 0);
+      maxR = Math.max(maxR, s.r || 0);
       vol += (s.w || 0) * (s.r || 0);
       reps += s.r || 0;
     }
-    out.push({ t: w.start, sets: ex.sets, best, maxW, vol, reps });
+    out.push({ t: w.start, sets: ex.sets, best, e1rm: best ? e1rm(best.s.w, best.s.r) : 0, maxW, maxR, vol, reps });
   }
   return out;
 }
@@ -842,10 +878,12 @@ function yearStrips() {
   const block = (y, chev = '') => `
     <div class="year-head"><h2>${y}${chev}</h2><span>${total[y]} ${ICON_DUMBBELL}</span></div>
     <div class="card year">${yearStrip(+y, count)}</div>`;
+  const map = y => periodCard(S.workouts.filter(w => new Date(w.start).getFullYear() === +y), true);
   const others = Object.keys(total).filter(y => +y !== now).sort((a, b) => b - a);
-  if (!others.length) return block(now);
+  if (!others.length) return block(now) + map(now);
   return `<button class="year-btn" data-action="years" aria-expanded="${yearsOpen}">${block(now, '<i class="chev"></i>')}</button>
-    <div id="years-more"${yearsOpen ? '' : ' hidden'}>${others.map(y => block(y)).join('')}</div>`;
+    ${map(now)}
+    <div id="years-more"${yearsOpen ? '' : ' hidden'}>${others.map(y => block(y) + map(y)).join('')}</div>`;
 }
 // exercises done so far, in categories; a search opens the matching ones
 function progressList(q = '') {
@@ -874,9 +912,29 @@ function progressList(q = '') {
   return (n ? '' : groupBox('Recently used', recent.length, recent.map(item).join('')))
     + groupedList(list.map(name => S.exercises.find(e => e.name === name) || { name }), item, !!n);
 }
+// this year's runs and matches
+function sportCards() {
+  const now = new Date(), year = S.workouts.filter(w => new Date(w.start).getFullYear() === now.getFullYear());
+  const runs = year.filter(w => w.type === 'run'), games = year.filter(w => w.type === 'football');
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7).getTime();
+  const card = (title, cells, more = '') => `
+    <h2 class="sec">${title}</h2>
+    <div class="card sport"><div class="sport-stats">${cells.map(([label, v]) => `<div><span>${label}</span><b>${v}</b></div>`).join('')}</div>${more}</div>`;
+  const paced = runs.map(w => ({ t: w.start, ...activityOf(w) })).filter(r => r.dist && r.time);
+  const played = games.reduce((a, w) => a + timeOf(w), 0);
+  let html = '';
+  if (runs.length) html += card('Running', [
+    ['This week', kmSum(S.workouts.filter(w => w.type === 'run' && w.start >= monday))],
+    ['This month', kmSum(runs.filter(w => monthIdx(w.start) === monthIdx(now)))],
+    [`In ${now.getFullYear()}`, kmSum(runs)]
+  ], paced.length > 1 ? `<div class="muted small sport-label">Average pace (min/km), faster is higher</div>
+    ${lineChart(paced.map(r => ({ t: r.t, v: -r.time / r.dist * 1000 })), v => fmtClock(Math.round(-v)))}` : '');
+  if (games.length) html += card('Football', [['Matches', games.length], ['Distance', kmSum(games)], ['Time', hoursTxt(played)]]);
+  return html;
+}
 function viewProgress() {
   if (!S.workouts.length) return `<div class="empty">Your year overview and progress in each exercise will appear here after your first saved workout.</div>`;
-  return yearStrips() + (S.workouts.some(w => w.exercises.length) ? `<h2 class="sec">Exercises</h2>
+  return yearStrips() + sportCards() + (S.workouts.some(w => w.exercises.length) ? `<h2 class="sec">Exercises</h2>
     <input id="prog-q" class="search" type="search" placeholder="Search exercises…" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="prog-list">${progressList()}</div>` : '');
 }
@@ -890,6 +948,10 @@ function exInfo(name) {
 }
 let progMetric = 'vol';
 let progName = '';
+// exercises done only with body weight are measured in reps
+const metricsFor = sessions => sessions.some(s => s.maxW)
+  ? { vol: 'Volume', reps: 'Reps', maxW: 'Max kg', e1rm: '1RM' }
+  : { reps: 'Total reps', maxR: 'Best set' };
 function openProgress(name, manage) {
   progName = name;
   const sessions = exerciseSessions(name);
@@ -899,15 +961,14 @@ function openProgress(name, manage) {
     <h3 class="sheet-title">${esc(name)}</h3>
     ${exInfo(name)}
     ${sessions.length ? `<div class="stats">
-      <div class="stat"><b>${best ? fmtNum(Math.round(best.v * 10) / 10) : '–'}</b><span>est. 1RM (kg)</span></div>
-      <div class="stat"><b>${maxW ? fmtNum(maxW) : '–'}</b><span>max weight (kg)</span></div>
+      ${maxW ? `<div class="stat"><b>${best ? fmtNum(Math.round(e1rm(best.s.w, best.s.r) * 10) / 10) : '–'}</b><span>est. 1RM (kg)</span></div>
+      <div class="stat"><b>${fmtNum(maxW)}</b><span>max weight (kg)</span></div>`
+      : `<div class="stat"><b>${best ? fmtNum(best.s.r) : '–'}</b><span>best set (reps)</span></div>
+      <div class="stat"><b>${fmtNum(sessions.reduce((a, s) => a + s.reps, 0))}</b><span>total reps</span></div>`}
       <div class="stat"><b>${sessions.length}</b><span>sessions</span></div>
     </div>
     <div class="seg" id="prog-seg">
-      <button data-action="prog-metric" data-m="vol">Volume</button>
-      <button data-action="prog-metric" data-m="reps">Reps</button>
-      <button data-action="prog-metric" data-m="maxW">Max kg</button>
-      <button data-action="prog-metric" data-m="e1rm">1RM</button>
+      ${Object.entries(metricsFor(sessions)).map(([m, label]) => `<button data-action="prog-metric" data-m="${m}">${label}</button>`).join('')}
     </div>
     <div class="card" id="prog-chart"></div>
     <h2 class="sec">History</h2>` : '<div class="empty">No sessions with this exercise yet.</div>'}
@@ -924,12 +985,16 @@ function openProgress(name, manage) {
   drawChart();
 }
 function drawChart() {
-  $$('#prog-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === progMetric));
-  const sessions = exerciseSessions(progName);
-  const pts = sessions.map(s => ({ t: s.t, v: progMetric === 'e1rm' ? (s.best ? s.best.v : 0) : s[progMetric] }));
+  const sessions = exerciseSessions(progName), metrics = metricsFor(sessions);
+  const metric = metrics[progMetric] ? progMetric : Object.keys(metrics)[0];
+  $$('#prog-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === metric));
+  const pts = sessions.map(s => ({ t: s.t, v: s[metric] }));
   const box = $('#prog-chart');
   if (!box) return;
   if (pts.length < 2) { box.innerHTML = '<p class="muted center small">The chart appears after at least 2 sessions.</p>'; return; }
+  box.innerHTML = lineChart(pts, v => metric === 'vol' && v >= 1000 ? fmtNum(Math.round(v / 100) / 10) + 't' : fmtNum(Math.round(v)));
+}
+function lineChart(pts, label) {
   const W = 320, H = 170, P = { l: 36, r: 10, t: 12, b: 24 };
   const vals = pts.map(p => p.v);
   let min = Math.min(...vals), max = Math.max(...vals);
@@ -940,10 +1005,9 @@ function drawChart() {
   const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
   const area = `${x(0)},${H - P.b} ${line} ${x(pts.length - 1)},${H - P.b}`;
   const ticks = [min + pad, (min + max) / 2, max - pad];
-  const label = v => progMetric === 'vol' && v >= 1000 ? fmtNum(Math.round(v / 100) / 10) + 't' : fmtNum(Math.round(v));
   const d0 = new Date(pts[0].t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
   const d1 = new Date(pts[pts.length - 1].t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
-  box.innerHTML = `
+  return `
     <svg class="chart" viewBox="0 0 ${W} ${H}">
       <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffcc00" stop-opacity=".35"/><stop offset="1" stop-color="#ffcc00" stop-opacity="0"/></linearGradient></defs>
       ${ticks.map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2b2b"/><text x="${P.l - 6}" y="${y(v) + 4}" fill="#9a9a9a" font-size="10" text-anchor="end">${label(v)}</text>`).join('')}
@@ -980,7 +1044,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.9.1</p>`;
+    <p class="muted small center">HandyGym · version 1.10</p>`;
 }
 
 function openManageExercises() {
