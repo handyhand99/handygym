@@ -222,6 +222,7 @@ function defaults() {
   return {
     version: DATA_VERSION,
     workouts: [],
+    templates: [], // { id, name, parts: [body part of each exercise] }
     active: null,
     exercises: Object.entries(DEFAULT_EX).flatMap(([cat, list]) => list.map(name => ({ name, cat }))),
     settings: { rest: 90, sound: true, autoRest: true }
@@ -326,7 +327,7 @@ function viewActive() {
   return `
     ${w.editingId ? `<div class="editing-banner">Editing saved workout from ${esc(fmtDate(w.start))}</div>` : ''}
     <input class="wk-name" data-field="name" value="${esc(w.name)}" placeholder="Workout name" enterkeyhint="done">
-    ${w.exercises.map((ex, i) => exCard(ex, i, w)).join('')}
+    ${exerciseCards(w)}
     <button class="btn ghost big" data-action="add-ex">+ Add exercise</button>
     <h2 class="sec">Note</h2>
     <textarea class="note" data-field="note" placeholder="How it felt, remarks…">${esc(w.note || '')}</textarea>
@@ -336,10 +337,98 @@ function viewActive() {
     </div>`;
 }
 
+// exercises with the still empty places of the template between them
+function exerciseCards(w) {
+  const slots = [...(w.slots || [])];
+  const empty = s => `
+    <section class="card slot">
+      <button class="slot-pick" data-action="slot-pick" data-n="${s.n}"><span class="slot-no">${s.n}</span><span class="grow"><b>${esc(partLabel(s.part))}</b><span class="muted small">Choose exercise</span></span><span class="chev">›</span></button>
+      <button class="icon-btn" data-action="slot-skip" data-n="${s.n}" aria-label="Skip">✕</button>
+    </section>`;
+  const html = w.exercises.map((ex, i) => {
+    const before = slots.filter(s => ex.slot && s.n < ex.slot.n);
+    slots.splice(0, before.length);
+    return before.map(empty).join('') + exCard(ex, i, w);
+  }).join('');
+  return html + slots.map(empty).join('');
+}
+// a removed exercise gives its place in the template back
+function removeFromWorkout(i) {
+  const [ex] = S.active.exercises.splice(i, 1);
+  if (ex.slot) S.active.slots = [...(S.active.slots || []), ex.slot].sort((a, b) => a.n - b.n);
+}
+
 function viewStart() {
   return `
     ${calendar()}
-    <button class="btn primary big" data-action="start">Start workout</button>`;
+    <button class="btn primary big" data-action="start">Start workout</button>
+    <h2 class="sec">Templates</h2>
+    ${S.templates.map(t => `
+      <div class="card tpl">
+        <button class="grow" data-action="tpl-start" data-id="${t.id}"><div class="row-title">${esc(t.name)}</div><div class="muted small">${t.parts.map(p => esc(partLabel(p))).join(' · ')}</div></button>
+        <button class="icon-btn" data-action="tpl-edit" data-id="${t.id}" aria-label="Edit template">⋯</button>
+      </div>`).join('')}
+    <button class="btn ghost block" data-action="tpl-new">+ New template</button>`;
+}
+
+/* ---------- workout templates ---------- */
+const partLabel = p => (GROUPS[p] || []).length ? `${p} (any)` : p;
+// does the exercise train the body part: by its category or main muscles
+function trains(e, part) {
+  const cat = catFor(e), parts = [part, ...(GROUPS[part] || [])];
+  if (parts.includes(cat)) return true;
+  if (cat === 'Cardio' || part === 'Abductors') return false;
+  return musclesFor(e.fig || e.name, cat).main.some(k => parts.includes(MUSCLES[k]));
+}
+// options of a body part select; any = whole groups can be chosen too
+function partOptions(selected, any) {
+  const opt = (v, label = v) => `<option value="${v}"${v === selected ? ' selected' : ''}>${label}</option>`;
+  return Object.entries(GROUPS).map(([g, subs]) => subs.length
+    ? `<optgroup label="${g}">${any ? opt(g, partLabel(g)) : ''}${subs.map(c => opt(c)).join('')}</optgroup>`
+    : opt(g)).join('');
+}
+let tplDraft = null;
+function openTemplate(draft) {
+  tplDraft = draft;
+  const saved = S.templates.find(t => t.id === draft.id);
+  openPage(saved ? 'Edit template' : 'New template', `
+    <input id="tpl-name" class="search" value="${esc(draft.name)}" placeholder="Template name, e.g. Push" autocomplete="off" enterkeyhint="done">
+    <h2 class="sec">Exercises</h2>
+    <div id="tpl-parts"></div>
+    <button class="btn ghost block" data-action="tpl-add">+ Add exercise</button>
+    <button class="btn primary block" data-action="tpl-save">Save template</button>`,
+    () => {
+      readTemplate();
+      const before = saved || { name: '', parts: [''] };
+      if ((draft.name !== before.name || draft.parts.join() !== before.parts.join()) && !confirm('Discard changes to this template?')) openTemplate(draft);
+    },
+    saved ? `<button class="danger" data-action="tpl-del">Delete</button>` : '');
+  renderTemplateParts();
+}
+function readTemplate() {
+  tplDraft.name = $('#tpl-name').value.trim();
+  tplDraft.parts = $$('#tpl-parts select').map(x => x.value);
+}
+function renderTemplateParts() {
+  const last = tplDraft.parts.length - 1;
+  $('#tpl-parts').innerHTML = tplDraft.parts.map((p, i) => `
+    <div class="tpl-part">
+      <span class="slot-no">${i + 1}</span>
+      <select aria-label="Body part of exercise ${i + 1}"><option value="">Body part…</option>${partOptions(p, true)}</select>
+      <button class="icon-btn" data-action="tpl-up" data-i="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button>
+      <button class="icon-btn" data-action="tpl-down" data-i="${i}" aria-label="Move down"${i < last ? '' : ' disabled'}>↓</button>
+      <button class="icon-btn" data-action="tpl-remove" data-i="${i}" aria-label="Remove">✕</button>
+    </div>`).join('');
+}
+function changeTemplate(fn) { readTemplate(); fn(tplDraft.parts); renderTemplateParts(); }
+function saveTemplate() {
+  readTemplate();
+  const t = { ...tplDraft, parts: tplDraft.parts.filter(Boolean) };
+  if (!t.name) { toast('Enter a template name'); $('#tpl-name').focus(); return; }
+  if (!t.parts.length) { toast('Choose a body part for at least one exercise'); return; }
+  const i = S.templates.findIndex(x => x.id === t.id);
+  if (i >= 0) S.templates[i] = t; else S.templates.push(t);
+  save(); closeSheet(); render(); toast('Template saved');
 }
 
 /* ---------- calendar ---------- */
@@ -454,9 +543,10 @@ function newWorkout(name, exercises = []) {
 function defaultName() {
   return autoName('gym');
 }
-function startWorkout() {
+function startWorkout(tpl) {
   if (S.active) { toast(editing() ? 'Save or discard your changes first' : 'You already have a workout in progress'); setTab(activeTab()); return; }
-  S.active = newWorkout(defaultName());
+  S.active = newWorkout(tpl ? tpl.name : defaultName());
+  if (tpl) S.active.slots = tpl.parts.map((part, i) => ({ n: i + 1, part }));
   save();
   unlockAudio();
   setTab('workout');
@@ -486,6 +576,7 @@ function finishWorkout() {
   }
 
   delete clean.editingId;
+  delete clean.slots;
   if (w.editingId) {
     clean.id = w.editingId;
     const idx = S.workouts.findIndex(x => x.id === w.editingId);
@@ -537,9 +628,12 @@ const groupBox = (title, count, html, open) => `
     <summary><span class="grow">${title}</span><span class="muted small">${count}</span><i class="chev"></i></summary>
     ${html}
   </details>`;
-function openPicker() {
+let pickSlot = null, pickAll = true; // place of the template being filled, and whether to list every exercise
+function openPicker(slot = null) {
+  pickSlot = slot;
+  pickAll = !slot;
   openSheet(`
-    <h3 class="sheet-title">Add exercise</h3>
+    <h3 class="sheet-title">${slot ? esc(partLabel(slot.part)) : 'Add exercise'}</h3>
     <input id="pk-q" class="search" type="search" placeholder="Search or type a new name…" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="pk-list"></div>`);
   const q = $('#pk-q');
@@ -556,12 +650,17 @@ function renderPicker(q) {
       <div class="card create">
         <div>New exercise: <b>${esc(q.trim())}</b></div>
         <div class="row" style="margin-top:10px">
-          <select id="pk-cat">${Object.entries(GROUPS).map(([g, subs]) => subs.length
-            ? `<optgroup label="${g}">${subs.map(c => `<option>${c}</option>`).join('')}</optgroup>`
-            : `<option${g === 'Other' ? ' selected' : ''}>${g}</option>`).join('')}</select>
+          <select id="pk-cat">${partOptions(pickSlot ? GROUPS[pickSlot.part]?.[0] || pickSlot.part : 'Other')}</select>
           <button class="btn primary" data-action="pk-create">Create</button>
         </div>
       </div>`;
+  }
+  if (!pickAll) { // only the body part of the template, last used first
+    const used = recentExerciseNames(Infinity), rank = e => (used.indexOf(e.name) + 1) || Infinity;
+    const list = S.exercises.filter(e => trains(e, pickSlot.part) && norm(e.name).includes(n)).sort((a, b) => rank(a) === rank(b) ? 0 : rank(a) - rank(b));
+    $('#pk-list').innerHTML = html + (list.map(e => item(e.name)).join('') || '<p class="muted center">No results</p>')
+      + '<button class="btn ghost block" data-action="pk-all">Show all exercises</button>';
+    return;
   }
   if (!n) {
     const recent = recentExerciseNames();
@@ -572,32 +671,59 @@ function renderPicker(q) {
 }
 function addExercise(name) {
   const prev = lastSetsFor(name, S.active.editingId);
-  S.active.exercises.push({ name, sets: (prev ? prev.sets : [{}, {}, {}]).map(s => ({ w: null, r: null, done: false, ...(s.t ? { t: s.t } : {}) })) });
+  const ex = { name, sets: (prev ? prev.sets : [{}, {}, {}]).map(s => ({ w: null, r: null, done: false, ...(s.t ? { t: s.t } : {}) })) };
+  const list = S.active.exercises;
+  let at = list.length;
+  if (pickSlot) { // keep the order of the template
+    ex.slot = pickSlot;
+    S.active.slots = S.active.slots.filter(s => s.n !== pickSlot.n);
+    const next = list.findIndex(e => e.slot && e.slot.n > pickSlot.n);
+    if (next >= 0) at = next;
+  }
+  list.splice(at, 0, ex);
   save();
   closeSheet();
   render();
-  const el = $('#ex-' + (S.active.exercises.length - 1));
+  const el = $('#ex-' + at);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 /* =========================================================
    VIEW: History
    ========================================================= */
+const kmTxt = m => `${(m / 1000).toFixed(2)} km`;
+const paceTxt = r => r.dist ? `${fmtClock(Math.round(r.time / r.dist * 1000))} /km` : '–';
+// numbers of a run or match read from a watch file
+function runCard(r) {
+  const cell = (label, v) => v ? `<div><span>${label}</span><b>${v}</b></div>` : '';
+  const laps = r.laps || [];
+  return `
+    <div class="card run-stats">
+      ${cell('Distance', r.dist && kmTxt(r.dist))}${cell('Time', fmtClock(r.time))}${cell('Avg pace', r.dist && paceTxt(r))}
+      ${cell('Calories', r.kcal && `${r.kcal} kcal`)}${cell('Avg heart rate', r.hr && `${r.hr} bpm`)}${cell('Max heart rate', r.maxHr && `${r.maxHr} bpm`)}
+      ${cell('Ascent', r.up != null && `${r.up} m`)}${cell('Cadence', r.cad && `${r.cad} spm`)}
+    </div>
+    ${laps.length > 1 ? `<div class="card laps">
+      <div class="lap lap-head"><span>Lap</span><span>Distance</span><span>Pace</span><span>Heart rate</span></div>
+      ${laps.map((l, i) => `<div class="lap"><span>${i + 1}</span><span>${kmTxt(l.dist)}</span><b>${paceTxt(l)}</b><span>${l.hr || '–'}</span></div>`).join('')}
+    </div>` : ''}`;
+}
 function workoutTile(w) {
   return `
     <button class="card row-btn" data-action="hist-open" data-id="${w.id}">
       <span class="type-ico">${TYPE_ICONS[w.type] || TYPE_ICONS.gym}</span>
       <div class="grow">
         <div class="row-title">${esc(titleOf(w))}</div>
-        <div class="muted small">${esc(fmtDay(w.start))}${hasDur(w) ? ` · ${durTxt(w)}` : ''}</div>
+        <div class="muted small">${esc(fmtDay(w.start))}${w.run ? `${w.run.dist ? ' · ' + kmTxt(w.run.dist) : ''} · ${fmtClock(w.run.time)}` : hasDur(w) ? ` · ${durTxt(w)}` : ''}</div>
       </div>
       <span class="chev">›</span>
     </button>`;
 }
 function viewHistory() {
   if (editing()) return viewActive();
-  if (!S.workouts.length) return `<div class="empty">No workouts yet.<br>Finish your first workout and it will show up here.</div>`;
-  let html = '', lastMonth = '';
+  const add = `<button class="btn ghost block fit-btn" data-action="fit">+ Import run (.fit)</button><input type="file" id="fit-file" multiple hidden>`;
+  if (!S.workouts.length) return add + `<div class="empty">No workouts yet.<br>Finish your first workout and it will show up here.</div>`;
+  let html = add, lastMonth = '';
   for (let i = S.workouts.length - 1; i >= 0; i--) {
     const w = S.workouts[i];
     const month = new Date(w.start).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
@@ -661,7 +787,7 @@ function openWorkoutDetail(id, onBack) {
   openPage(titleOf(w), `
     ${w.name && w.name !== titleOf(w) ? `<div>${esc(w.name)}</div>` : ''}
     <div class="muted small" style="margin-bottom:14px">${esc(fmtDateLong(w.start))}, ${fmtTime(w.start)}${hasDur(w) ? '–' + fmtTime(w.end) : ''}</div>
-    ${overview(w)}
+    ${w.run ? runCard(w.run) : overview(w)}
     ${w.exercises.map(ex => `
       <div class="card detail-ex" data-worked="${esc(JSON.stringify(Object.fromEntries(muscleSets({ exercises: [ex] }, catOf, figOf))))}">
         <div class="ex-head">${fig(ex.name)}<h4>${esc(ex.name)}</h4><span class="worked"></span></div>
@@ -855,7 +981,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.8</p>`;
+    <p class="muted small center">HandyGym · version 1.9</p>`;
 }
 
 function openManageExercises() {
@@ -884,6 +1010,67 @@ function removeExercise(name) {
   if (!confirm(`Remove “${name}” from the list? Your workout history will be kept.`)) return;
   S.exercises = S.exercises.filter(e => e.name !== name);
   save(); render(); openManageExercises();
+}
+
+/* ---------- FIT files from a sports watch ---------- */
+// reads only the summary and the laps; the GPS track is not kept
+function parseFit(buf) {
+  const d = new DataView(buf), text = String.fromCharCode(...new Uint8Array(buf, 8, 4));
+  if (text !== '.FIT') throw new Error('format');
+  const defs = {}, sessions = [], laps = [];
+  let p = d.getUint8(0);
+  const end = Math.min(buf.byteLength, p + d.getUint32(4, true));
+  while (p < end) {
+    const h = d.getUint8(p++), compressed = h & 0x80, id = compressed ? (h >> 5) & 3 : h & 15;
+    if (!compressed && h & 0x40) { // definition of a message
+      const le = !d.getUint8(p + 1), msg = d.getUint16(p + 2, le), n = d.getUint8(p + 4), fields = [];
+      p += 5;
+      for (let i = 0; i < n; i++, p += 3) fields.push([d.getUint8(p), d.getUint8(p + 1)]);
+      let extra = 0;
+      if (h & 0x20) { const m = d.getUint8(p++); for (let i = 0; i < m; i++, p += 3) extra += d.getUint8(p + 1); }
+      defs[id] = { le, msg, fields, extra };
+      continue;
+    }
+    const def = defs[id];
+    if (!def) throw new Error('format');
+    const out = def.msg === 18 ? sessions : def.msg === 19 ? laps : null, r = {};
+    for (const [num, size] of def.fields) {
+      if (out) {
+        const v = size === 1 ? d.getUint8(p) : size === 2 ? d.getUint16(p, def.le) : size === 4 ? d.getUint32(p, def.le) : null;
+        if (v != null && v !== [0, 0xff, 0xffff, 0, 0xffffffff][size]) r[num] = v;
+      }
+      p += size;
+    }
+    p += def.extra;
+    if (out) out.push(r);
+  }
+  const s = sessions[0];
+  if (!s || !s[2]) throw new Error('format');
+  const type = { 1: 'run', 7: 'football' }[s[5]];
+  if (!type) throw new Error('sport');
+  const part = r => ({ dist: Math.round((r[9] || 0) / 100), time: Math.round((r[8] ?? r[7] ?? 0) / 1000) });
+  const start = (s[2] + 631065600) * 1000; // FIT counts seconds from 31 December 1989
+  const run = { ...part(s), kcal: s[11], hr: s[16], maxHr: s[17], up: s[22], cad: type === 'run' && s[18] ? s[18] * 2 : undefined,
+    laps: laps.map(l => ({ ...part(l), hr: l[15] })) };
+  return { id: uid(), type, name: autoName(type), start, end: start + Math.round(s[7] ?? s[8] ?? 0), note: '', exercises: [], run };
+}
+async function importFit(files) {
+  let added = 0, known = 0;
+  const failed = [];
+  for (const f of files) {
+    try {
+      const w = parseFit(await f.arrayBuffer());
+      if (S.workouts.some(x => x.type === w.type && Math.abs(x.start - w.start) < 60000)) { known++; continue; }
+      const same = S.workouts.find(x => x.type === w.type && dayKey(new Date(x.start)) === dayKey(new Date(w.start)));
+      if (same && !confirm(`You already have a ${titleOf(w).toLowerCase()} on ${fmtDay(w.start)}. Add this one (${fmtTime(w.start)}, ${kmTxt(w.run.dist)}) as well?`)) { known++; continue; }
+      S.workouts.push(JSON.parse(JSON.stringify(w)));
+      added++;
+    } catch (e) { failed.push(`${f.name}: ${e.message === 'sport' ? 'not a run or football' : 'not a readable .fit file'}`); }
+  }
+  S.workouts.sort((a, b) => a.start - b.start);
+  save(); render();
+  toast([added ? `${added} added to History` : '', known ? `${known} skipped, already there` : ''].filter(Boolean).join(' · ') || 'Nothing added');
+  if (failed.length) alert('Could not import:\n' + failed.join('\n'));
 }
 
 async function exportData() {
@@ -918,6 +1105,7 @@ function importData(file) {
         ...base,
         workouts: d.workouts,
         active: d.active || null,
+        templates: Array.isArray(d.templates) ? d.templates : S.templates, // older files have none
         exercises: Array.isArray(d.exercises) && d.exercises.length ? d.exercises : base.exercises,
         settings: { ...base.settings, ...d.settings }
       };
@@ -1073,7 +1261,24 @@ const ACTIONS = {
 
   start: () => startWorkout(),
 
+  'tpl-new': () => openTemplate({ id: uid(), name: '', parts: [''] }),
+  'tpl-edit': el => openTemplate(clone(S.templates.find(t => t.id === el.dataset.id))),
+  'tpl-start': el => startWorkout(S.templates.find(t => t.id === el.dataset.id)),
+  'tpl-add': () => changeTemplate(p => p.push('')),
+  'tpl-remove': el => changeTemplate(p => p.splice(+el.dataset.i, 1)),
+  'tpl-up': el => changeTemplate(p => p.splice(+el.dataset.i - 1, 0, ...p.splice(+el.dataset.i, 1))),
+  'tpl-down': el => changeTemplate(p => p.splice(+el.dataset.i + 1, 0, ...p.splice(+el.dataset.i, 1))),
+  'tpl-save': () => saveTemplate(),
+  'tpl-del': () => {
+    if (!confirm('Delete this template? Your workouts will be kept.')) return;
+    S.templates = S.templates.filter(t => t.id !== tplDraft.id);
+    save(); closeSheet(); render(); toast('Template deleted');
+  },
+  'slot-pick': el => openPicker(S.active.slots.find(s => s.n === +el.dataset.n)),
+  'slot-skip': el => { S.active.slots = S.active.slots.filter(s => s.n !== +el.dataset.n); save(); render(); },
+
   'add-ex': () => openPicker(),
+  'pk-all': () => { pickAll = true; renderPicker($('#pk-q').value); },
   'pk-add': el => addExercise(el.dataset.name),
   'pk-create': () => {
     const name = $('#pk-q').value.trim().replace(/\s+/g, ' ');
@@ -1122,7 +1327,7 @@ const ACTIONS = {
     actionSheet(`${ex.name} – ${warm ? 'warm-up' : 'set ' + setLabels(ex.sets)[j]}`, [
       { label: warm ? 'Mark as working set' : 'Mark as warm-up', fn: () => { if (warm) delete s.t; else s.t = 'warmup'; save(); render(); } },
       { label: 'Duplicate set', fn: () => { ex.sets.splice(j + 1, 0, { ...ex.sets[j], done: false }); save(); render(); } },
-      { label: 'Delete set', danger: true, fn: () => { ex.sets.splice(j, 1); if (!ex.sets.length) S.active.exercises.splice(i, 1); save(); render(); } }
+      { label: 'Delete set', danger: true, fn: () => { ex.sets.splice(j, 1); if (!ex.sets.length) removeFromWorkout(i); save(); render(); } }
     ]);
   },
 
@@ -1138,7 +1343,7 @@ const ACTIONS = {
     items.push({ label: 'Show progress', fn: () => openProgress(ex.name) });
     items.push({ label: 'Remove exercise', danger: true, fn: () => {
       if (ex.sets.some(s => s.done) && !confirm(`Remove “${ex.name}” and its logged sets?`)) return;
-      list.splice(i, 1); save(); render();
+      removeFromWorkout(i); save(); render();
     } });
     actionSheet(ex.name, items);
   },
@@ -1193,6 +1398,7 @@ const ACTIONS = {
   'ex-cat': () => changeCategory(progName),
   'ex-remove': () => removeExercise(progName),
 
+  fit: () => $('#fit-file').click(),
   export: () => exportData(),
   import: () => $('#import-file').click(),
   reset: () => {
@@ -1235,6 +1441,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'fit-file' && t.files.length) { importFit([...t.files]); t.value = ''; }
   if (t.id === 'import-file' && t.files[0]) {
     importData(t.files[0]);
     t.value = '';
