@@ -265,6 +265,7 @@ main { padding: 4px 16px calc(var(--tabs-h) + 110px + env(safe-area-inset-bottom
 .day.multi { background: var(--day2); } /* two or more */
 .day.today { box-shadow: inset 0 0 0 2px var(--accent); }
 .day.on.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+button.day:active { opacity: .7; }
 
 /* ---------- year overview ---------- */
 .year-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 4px 8px; }

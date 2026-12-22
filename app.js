@@ -347,7 +347,10 @@ function calendar() {
       const n = i - lead + 1;
       if (n < 1 || n > days) return '<span></span>';
       const k = `${y}-${mo}-${n}`, on = count[k] || 0;
-      return `<span class="day${on ? ' on' : ''}${on > 1 ? ' multi' : ''}${k === today ? ' today' : ''}"${on ? ` aria-label="${n}, ${on} workout${on > 1 ? 's' : ''}"` : ''}>${n}</span>`;
+      const cls = `day${on ? ' on' : ''}${on > 1 ? ' multi' : ''}${k === today ? ' today' : ''}`;
+      return on
+        ? `<button class="${cls}" data-action="cal-day" data-day="${k}" aria-label="${n}, ${on} workout${on > 1 ? 's' : ''}">${n}</button>`
+        : `<span class="${cls}">${n}</span>`;
     }).join('')}</div>`;
   };
   return `
@@ -360,6 +363,12 @@ function calendar() {
       <div class="cal-week">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
       <div class="cal-strip" id="cal">${Array.from({ length: to - from + 1 }, (_, i) => month(from + i)).join('')}</div>
     </section>`;
+}
+// one workout opens straight away, more of them are listed first
+function openDay(key) {
+  const list = S.workouts.filter(w => dayKey(new Date(w.start)) === key);
+  if (list.length === 1) return openWorkoutDetail(list[0].id);
+  if (list.length) openSheet(`<h3 class="sheet-title">${esc(fmtDateLong(list[0].start))}</h3>${list.map(workoutTile).join('')}`);
 }
 function calTitle() {
   const [from, to] = calRange(), m = calMonth ?? Math.min(to, monthIdx(Date.now()));
@@ -547,6 +556,17 @@ function addExercise(name) {
 /* =========================================================
    VIEW: History
    ========================================================= */
+function workoutTile(w) {
+  return `
+    <button class="card row-btn" data-action="hist-open" data-id="${w.id}">
+      <span class="type-ico">${TYPE_ICONS[w.type] || TYPE_ICONS.gym}</span>
+      <div class="grow">
+        <div class="row-title">${esc(titleOf(w))}</div>
+        <div class="muted small">${esc(fmtDay(w.start))}${hasDur(w) ? ` · ${durTxt(w)}` : ''}</div>
+      </div>
+      <span class="chev">›</span>
+    </button>`;
+}
 function viewHistory() {
   if (editing()) return viewActive();
   if (!S.workouts.length) return `<div class="empty">No workouts yet.<br>Finish your first workout and it will show up here.</div>`;
@@ -555,15 +575,7 @@ function viewHistory() {
     const w = S.workouts[i];
     const month = new Date(w.start).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
     if (month !== lastMonth) { html += `<h2 class="sec">${esc(month)}</h2>`; lastMonth = month; }
-    html += `
-      <button class="card row-btn" data-action="hist-open" data-id="${w.id}">
-        <span class="type-ico">${TYPE_ICONS[w.type] || TYPE_ICONS.gym}</span>
-        <div class="grow">
-          <div class="row-title">${esc(titleOf(w))}</div>
-          <div class="muted small">${esc(fmtDay(w.start))}${hasDur(w) ? ` · ${durTxt(w)}` : ''}</div>
-        </div>
-        <span class="chev">›</span>
-      </button>`;
+    html += workoutTile(w);
   }
   return html;
 }
@@ -768,7 +780,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.5.1</p>`;
+    <p class="muted small center">HandyGym · version 1.6</p>`;
 }
 
 function openManageExercises() {
@@ -963,6 +975,7 @@ const ACTIONS = {
 
   'cal-prev': () => calMove(-1),
   'cal-next': () => calMove(1),
+  'cal-day': el => openDay(el.dataset.day),
 
   start: () => startWorkout(),
   repeat: el => { closeSheet(); startWorkout(S.workouts.find(w => w.id === el.dataset.id)); },
