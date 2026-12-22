@@ -1,6 +1,6 @@
 {
-  "name": "Siłka – dziennik treningów",
-  "short_name": "Siłka",
+  "name": "HandyGym – dziennik treningów",
+  "short_name": "HandyGym",
   "description": "Zapisuj treningi na siłowni: ćwiczenia, serie, ciężary i postępy.",
   "lang": "pl",
   "start_url": "./",

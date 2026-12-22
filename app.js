@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================
-   Siłka – dziennik treningów (PWA)
+   HandyGym – dziennik treningów (PWA)
    Dane trzymane lokalnie w localStorage na urządzeniu.
    ========================================================= */
 
@@ -543,7 +543,7 @@ function viewSettings() {
       <div class="set-row"><span>Zapisane treningi</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Usuń wszystkie dane</button>
     </div>
-    <p class="muted small center">Siłka · wersja 1.0</p>`;
+    <p class="muted small center">HandyGym · wersja 1.1</p>`;
 }
 
 function openManageExercises() {
@@ -578,12 +578,12 @@ function editExercise(name) {
 }
 
 async function exportData() {
-  const data = JSON.stringify({ app: 'silka', exported: new Date().toISOString(), ...S }, null, 2);
-  const fname = `silka-kopia-${new Date().toISOString().slice(0, 10)}.json`;
+  const data = JSON.stringify({ app: 'handygym', exported: new Date().toISOString(), ...S }, null, 2);
+  const fname = `handygym-kopia-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([data], fname, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Siłka – kopia zapasowa' });
+      await navigator.share({ files: [file], title: 'HandyGym – kopia zapasowa' });
       return;
     }
   } catch (e) {
@@ -613,7 +613,7 @@ function importData(file) {
       };
       save(); render(); toast('Dane zaimportowane');
     } catch (e) {
-      alert('Nie udało się odczytać pliku. Upewnij się, że to kopia z aplikacji Siłka.');
+      alert('Nie udało się odczytać pliku. Upewnij się, że to kopia z aplikacji HandyGym.');
     }
   };
   r.readAsText(file);

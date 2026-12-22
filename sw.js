@@ -1,5 +1,5 @@
 // Service worker: aplikacja działa offline (cache + odświeżanie w tle)
-const CACHE = 'silka-v1';
+const CACHE = 'handygym-v2';
 const ASSETS = [
   './',
   './index.html',
