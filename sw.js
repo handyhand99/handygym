@@ -1,5 +1,5 @@
-// Service worker: aplikacja działa offline (cache + odświeżanie w tle)
-const CACHE = 'handygym-v3';
+// Service worker: the app works offline (cache + background refresh)
+const CACHE = 'handygym-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
