@@ -932,29 +932,18 @@ function progressList(q = '') {
   return (n ? '' : groupBox('Recently used', recent.length, recent.map(item).join('')))
     + groupedList(list.map(name => S.exercises.find(e => e.name === name) || { name }), item, !!n);
 }
-// this year's runs and matches
-function sportCards() {
-  const now = new Date(), year = S.workouts.filter(w => new Date(w.start).getFullYear() === now.getFullYear());
-  const runs = year.filter(w => w.type === 'run'), games = year.filter(w => w.type === 'football');
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7).getTime();
-  const card = (title, cells, more = '') => `
-    <h2 class="sec">${title}</h2>
-    <div class="card sport"><div class="sport-stats">${cells.map(([label, v]) => `<div><span>${label}</span><b>${v}</b></div>`).join('')}</div>${more}</div>`;
-  const paced = runs.map(w => ({ t: w.start, ...activityOf(w) })).filter(r => r.dist && r.time);
-  const played = games.reduce((a, w) => a + timeOf(w), 0);
-  let html = '';
-  if (runs.length) html += card('Running', [
-    ['This week', kmSum(S.workouts.filter(w => w.type === 'run' && w.start >= monday))],
-    ['This month', kmSum(runs.filter(w => monthIdx(w.start) === monthIdx(now)))],
-    [`In ${now.getFullYear()}`, kmSum(runs)]
-  ], paced.length > 1 ? `<div class="muted small sport-label">Average pace (min/km), faster is higher</div>
-    ${lineChart(paced.map(r => ({ t: r.t, v: -r.time / r.dist * 1000 })), v => fmtClock(Math.round(-v)))}` : '');
-  if (games.length) html += card('Football', [['Matches', games.length], ['Distance', kmSum(games)], ['Time', hoursTxt(played)]]);
-  return html;
+// this year's matches
+function footballCard() {
+  const now = new Date().getFullYear(), games = S.workouts.filter(w => w.type === 'football' && new Date(w.start).getFullYear() === now);
+  if (!games.length) return '';
+  const cells = [['Matches', games.length], ['Distance', kmSum(games)], ['Time', hoursTxt(games.reduce((a, w) => a + timeOf(w), 0))]];
+  return `
+    <h2 class="sec">Football</h2>
+    <div class="card"><div class="sport-stats">${cells.map(([label, v]) => `<div><span>${label}</span><b>${v}</b></div>`).join('')}</div></div>`;
 }
 function viewProgress() {
   if (!S.workouts.length) return `<div class="empty">Your year overview and progress in each exercise will appear here after your first saved workout.</div>`;
-  return yearStrips() + sportCards() + (S.workouts.some(w => w.exercises.length) ? `<h2 class="sec">Exercises</h2>
+  return yearStrips() + footballCard() + (S.workouts.some(w => w.exercises.length) ? `<h2 class="sec">Exercises</h2>
     <input id="prog-q" class="search" type="search" placeholder="Search exercises…" autocomplete="off" autocorrect="off" enterkeyhint="search">
     <div id="prog-list">${progressList()}</div>` : '');
 }
@@ -1065,7 +1054,7 @@ function viewSettings() {
       <div class="set-row"><span>Saved workouts</span><b>${S.workouts.length}</b></div>
       <button class="btn block danger" data-action="reset">Delete all data</button>
     </div>
-    <p class="muted small center">HandyGym · version 1.11</p>`;
+    <p class="muted small center">HandyGym · version 1.11.1</p>`;
 }
 
 function openManageExercises() {
